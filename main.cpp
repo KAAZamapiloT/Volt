@@ -1,29 +1,23 @@
 #include<iostream>
-#include<volt/types/uniqueptr.hpp>
-
-#include"volt/ECS/Registry.hpp"
+#include"volt/DB/Domain.hpp"
 int main()
 {
+    volt::Domain D;
 
-	volt::Registry registry;
+    volt::SlotMap<int> temp(10);
 
+    std::vector<std::pair<int,int>> ids(10);
+    for (int i = 0;i < 10;++i) {
+        ids[i]=temp.create(i);
+    }
+    
+volt::usize ID =    D.add_ref_owning(temp);
 
-	registry.CreateEntity();
+    for (auto i : D.get_ref(ID).front_iter()) {
+        std::cout << i << "\n";
+    }
 
-	for (auto i = 0; i < 10; ++i) {
-		auto entity = registry.CreateEntity();
-		std::cout << "Created entity with ID: " << entity.id << " and Generation: " << entity.generation << std::endl;
-	}
-	std::unique_ptr<std::string> str_ptr = std::make_unique<std::string>("Hello, World!");
-	volt::unique_ptr<std::string> volt_str_ptr = volt::make_unique<std::string>("Hello, Volt!");
-
-
-	std::cout << "std::unique_ptr: " << *str_ptr << std::endl;
-	std::cout << "volt::unique_ptr: " << *volt_str_ptr << std::endl;
-
-
-	volt::unique_ptr<std::string> mmm = std::move(volt_str_ptr);
-	std::cout << "volt::mmm: " << *mmm << std::endl;
+	
     return 0;
     
 }
