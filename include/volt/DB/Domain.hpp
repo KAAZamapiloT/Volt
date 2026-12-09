@@ -20,7 +20,7 @@ namespace volt {
 			usize ID;
 
 			if (!FreeID.empty()) {
-				ID = *FreeID.back();
+				ID = FreeID.back();
 				FreeID.pop_back();
 			}
 			else {

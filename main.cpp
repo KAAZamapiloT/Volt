@@ -11,9 +11,9 @@ int main()
         ids[i]=temp.create(i);
     }
     
-volt::usize ID =    D.add_ref_owning(temp);
+//volt::usize ID =    D.add_ref_owning(temp);
 
-    for (auto i : D.get_ref(ID).front_iter()) {
+    for (auto i : temp.items()) {
         std::cout << i << "\n";
     }
 
