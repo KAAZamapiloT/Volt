@@ -6,6 +6,8 @@
 #include<volt/types/EngineTypes.hpp>
 #include<iterator>
 #include<ranges>
+#include <functional>
+#include<optional>
 /// <summary>
 ///  SlotMap is a field where you store entities of same kind 
 /// </summary>
@@ -19,7 +21,10 @@ namespace volt {
 	/// <typeparam name="ITEM"></typeparam>
 	template<typename ITEM>
 	class SlotMap {
-
+		struct handle {
+			usize index;
+			usize gen;
+		};
 
 	public:
 
@@ -30,19 +35,40 @@ namespace volt {
 			K_V_STORE.resize(capacity);
 		}
 
-		ITEM& get(usize index) {
+		std::optional<std::reference_wrapper<ITEM>> try_get(usize index) {
+			if (aliveIDs.find(index)==aliveIDs.end()) {
+				return std::nullopt;
+			}
+			usize idy = index / LIMIT_X;
+			usize idx = index & (LIMIT_X - 1);
+			return K_V_STORE[idy][idx];
+		}
+		std::optional<ITEM> try_get_copy(usize index) {
 
+			if (aliveIDs.find(index) == aliveIDs.end()) {
+				return std::nullopt;
+			}
+			usize idy = index / LIMIT_X;
+			usize idx = index & (LIMIT_X - 1);
+			return K_V_STORE[idy][idx];
+		}
+
+
+		ITEM& get(usize index) {
+			
 			usize idy = index / LIMIT_X;
 			usize idx = index & (LIMIT_X - 1);
 			return K_V_STORE[idy][idx];
 		}
 		ITEM get_copy(usize index) {
+
+			
 			usize idy = index / LIMIT_X;
 			usize idx = index & (LIMIT_X - 1);
 			return K_V_STORE[idy][idx];
 		}
 		template<typename... Args>
-		usize create(Args&&... arguments)
+		handle create(Args&&... arguments)
 		{
 			
 
@@ -56,31 +82,36 @@ namespace volt {
 
 				 idy = index / LIMIT_X;
 				 idx = index & (LIMIT_X - 1);
-	
+	          
+				 
+
 				K_V_STORE[idy][idx] = ITEM(std::forward<Args>(arguments)...);
+				genrations[idy][idx]++;
 				aliveIDs.insert(index);
-				return index;
+				return { index,genrations[idy][idx] };
 
 			}
 
 
-			if (counterU+1==LIMIT_X*LIMIT_Y) {
-				// panic size exceeded
-				// return sentinal pairs
-				return INVALID;
-			}
-
+			
 
 			
 
 			auto ind = counterU;
 			idy = counterU / LIMIT_X;
 			idx = counterU & (LIMIT_X - 1);
+
+			if (counterU + 1 == LIMIT_X * LIMIT_Y) {
+				// panic size exceeded
+				// return sentinal pairs
+				return { INVALID,INVALID };
+			}
+
 			aliveIDs.insert(counterU);
 			K_V_STORE[idy].emplace_back(ITEM(std::forward<Args>(arguments)...));
-
+			genrations[idy].emplace_back(1);
 			counterU++;
-			return ind;
+			return {ind,FOPEN_MAX[idy][idx] };
 
 		}
 
@@ -123,7 +154,7 @@ namespace volt {
 		usize LIMIT_X = 1ULL << 30;
 		usize LIMIT_Y;
 		std::vector<std::vector<ITEM>> K_V_STORE;
-		std::vector<std::vector<u32>> genrations;
+		std::vector<std::vector<u64>> genrations;
 		usize counterU{0};
 
 		
