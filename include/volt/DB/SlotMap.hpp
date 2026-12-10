@@ -12,7 +12,7 @@
 namespace volt {
 
 
-	constexpr usize INVALID = std::numeric_limits<usize>::infinity();
+	constexpr usize INVALID = UINT64_MAX;
 	/// <summary>
 	/// so id are 2 d 
 	/// </summary>
@@ -32,13 +32,13 @@ namespace volt {
 
 		ITEM& get(usize index) {
 
-			usize idy = index / LIMIT_Y;
-			usize idx = index & (1 << 32 - 1);
+			usize idy = index / LIMIT_X;
+			usize idx = index & (LIMIT_X - 1);
 			return K_V_STORE[idy][idx];
 		}
 		ITEM get_copy(usize index) {
-			usize idy = index / LIMIT_Y;
-			usize idx = index & (1 << 32 - 1);
+			usize idy = index / LIMIT_X;
+			usize idx = index & (LIMIT_X - 1);
 			return K_V_STORE[idy][idx];
 		}
 		template<typename... Args>
@@ -54,11 +54,11 @@ namespace volt {
 
 				freeIDs.pop_back();
 
-				 idy = index / LIMIT_Y;
-				 idx = index & (1 << 32 - 1);
+				 idy = index / LIMIT_X;
+				 idx = index & (LIMIT_X - 1);
 	
 				K_V_STORE[idy][idx] = ITEM(std::forward<Args>(arguments)...);
-				aliveIDs.insert(counterU);
+				aliveIDs.insert(index);
 				return index;
 
 			}
@@ -73,14 +73,14 @@ namespace volt {
 
 			
 
-			
-			idy = counterU / LIMIT_Y;
-			idx = counterU & (1 << 32 - 1);
+			auto ind = counterU;
+			idy = counterU / LIMIT_X;
+			idx = counterU & (LIMIT_X - 1);
 			aliveIDs.insert(counterU);
 			K_V_STORE[idy].emplace_back(ITEM(std::forward<Args>(arguments)...));
 
 			counterU++;
-			return idy*idx+idx;
+			return ind;
 
 		}
 
@@ -120,7 +120,7 @@ namespace volt {
 
 		//hardcoded a array coutner value to be at max
 
-		usize LIMIT_X = 1ULL << 32;
+		usize LIMIT_X = 1ULL << 30;
 		usize LIMIT_Y;
 		std::vector<std::vector<ITEM>> K_V_STORE;
 		std::vector<std::vector<u32>> genrations;
