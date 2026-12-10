@@ -41,6 +41,8 @@ public:
 
         int passed = 0;
         int failed = 0;
+        std::vector<std::string> passed_names;
+        std::vector<std::string> failed_names;
         const auto total_start = std::chrono::steady_clock::now();
 
         std::string current_suite = "";
@@ -51,7 +53,8 @@ public:
                 std::cout << "[----------] " << test_info.suite_name << "\n";
             }
 
-            std::cout << "[ RUN      ] " << test_info.suite_name << "." << test_info.test_name << "\n";
+            const std::string full_name = test_info.suite_name + "." + test_info.test_name;
+            std::cout << "[ RUN      ] " << full_name << "\n";
             current_failed_assertions_ = 0;
 
             const auto start = std::chrono::steady_clock::now();
@@ -69,13 +72,15 @@ public:
             const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 
             if (current_failed_assertions_ == 0) {
-                std::cout << "[       OK ] " << test_info.suite_name << "." << test_info.test_name 
+                std::cout << "[       OK ] " << full_name
                           << " (" << ms << " ms)\n";
                 ++passed;
+                passed_names.push_back(full_name);
             } else {
-                std::cout << "[  FAILED  ] " << test_info.suite_name << "." << test_info.test_name 
+                std::cout << "[  FAILED  ] " << full_name
                           << " (" << ms << " ms)\n";
                 ++failed;
+                failed_names.push_back(full_name);
             }
         }
 
@@ -85,15 +90,26 @@ public:
         std::cout << "[----------] Global test environment tear-down\n";
         std::cout << "[==========] " << tests_.size() << " tests ran. (" << total_ms << " ms total)\n";
         std::cout << "[  PASSED  ] " << passed << " tests.\n";
+        for (const auto& name : passed_names) {
+            std::cout << "[  PASSED  ] " << name << "\n";
+        }
         if (failed > 0) {
-            std::cout << "[  FAILED  ] " << failed << " tests.\n";
+            std::cout << "[  FAILED  ] " << failed << " tests, listed below:\n";
+            for (const auto& name : failed_names) {
+                std::cout << "[  FAILED  ] " << name << "\n";
+            }
             return 1;
         }
         return 0;
     }
 
     void AddFailure(const std::string& file, int line, const std::string& msg) {
-        std::cout << file << ":" << line << ": Failure\n" << msg << "\n";
+        constexpr int kMaxPrintedFailuresPerTest = 10;
+        if (current_failed_assertions_ < kMaxPrintedFailuresPerTest) {
+            std::cout << file << ":" << line << ": Failure\n" << msg << "\n";
+        } else if (current_failed_assertions_ == kMaxPrintedFailuresPerTest) {
+            std::cout << "  ... (further failures in this test suppressed; total checked)\n";
+        }
         ++current_failed_assertions_;
     }
 

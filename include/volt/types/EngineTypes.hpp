@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <cstddef>
 #include <functional>
+#include<bitset>
+#include <ranges>
+#include <iterator> 
 
 namespace volt {
 	using u8 = std::uint8_t;
@@ -20,4 +23,41 @@ namespace volt {
 	using ComponentType = u32;
 	using ComponentMask = u64;
 	using Marker = std::byte*;
+
+
+
+	template<std::size_t cap>
+	class StaticBitMap {
+	public:
+		std::size_t get_alive_bits() const {
+			return mask.count();
+		}
+		std::size_t get_unoccupied_bits() const{
+			return cap - mask.count();
+		}
+
+		void set_index(std::size_t index) {
+			mask.set(index, true);
+		}
+
+		bool get_bit(std::size_t index) const{
+			return mask[index];
+		}
+
+		void reset_index(std::size_t index) {
+			mask.set(index, false);
+		}
+		auto indices() const {
+			return std::views::iota(0uz, mask.size())
+				| std::views::filter([this](std::size_t i) {
+				return mask.test(i);
+					});
+		}
+	private:
+		std::bitset<cap> mask;
+
+	};
 }
+
+
+

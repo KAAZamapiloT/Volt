@@ -1,5 +1,5 @@
 
-
+#pragma once
 #include<vector>
 #include<unordered_map>
 #include<unordered_set>
@@ -8,6 +8,8 @@
 #include<ranges>
 #include <functional>
 #include<optional>
+
+#include "volt/Containers/DynamicRingBuffer.hpp"
 /// <summary>
 ///  SlotMap is a field where you store entities of same kind 
 /// </summary>
@@ -15,49 +17,80 @@ namespace volt {
 
 
 	constexpr usize INVALID = UINT64_MAX;
+
+	
 	/// <summary>
 	/// so id are 2 d 
 	/// </summary>
 	/// <typeparam name="ITEM"></typeparam>
+	/// 
+	/// 
+	struct handle {
+		usize index;
+		usize gen;
+	};
 	template<typename ITEM>
 	class SlotMap {
-		struct handle {
-			usize index;
-			usize gen;
-		};
+		
 
 	public:
 
-
+		// allocate the cacpacity of first row beforehand 
 		SlotMap(usize capacity) {
 
 			LIMIT_Y = capacity;
 			K_V_STORE.resize(capacity);
+			K_V_STORE[0].reserve(LIMIT_X);
+			genrations.resize(capacity);
+			genrations[0].reserve(LIMIT_X);
+			occupancyMAP.resize(capacity);
 		}
 
-		std::optional<std::reference_wrapper<ITEM>> try_get(usize index) {
-			if (aliveIDs.find(index)==aliveIDs.end()) {
+		
+
+		std::optional<std::reference_wrapper<ITEM>> try_get(handle index) {
+
+			if (index.index >= counterU) {
 				return std::nullopt;
 			}
-			usize idy = index / LIMIT_X;
-			usize idx = index & (LIMIT_X - 1);
-			return K_V_STORE[idy][idx];
-		}
-		std::optional<ITEM> try_get_copy(usize index) {
-
-			if (aliveIDs.find(index) == aliveIDs.end()) {
+			usize idy = index.index / LIMIT_X;
+			usize idx = index.index & (LIMIT_X - 1);
+			bool isAlive = occupancyMAP[idy].get_bit(idx);
+			if (!isAlive||genrations[idy][idx] != index.gen) {
+				// raise panic
 				return std::nullopt;
 			}
-			usize idy = index / LIMIT_X;
-			usize idx = index & (LIMIT_X - 1);
+
+
+
+			return K_V_STORE[idy][idx];
+		}
+		std::optional<ITEM> try_get_copy(handle index) {
+
+
+			if (index.index >= counterU) {
+				return std::nullopt;
+			}
+
+			usize idy = index.index / LIMIT_X;
+			usize idx = index.index & (LIMIT_X - 1);
+			bool isAlive = occupancyMAP[idy].get_bit(idx);
+			if ( !isAlive||genrations[idy][idx] != index.gen) {
+				// raise panic
+				return std::nullopt;
+			}
+
+
 			return K_V_STORE[idy][idx];
 		}
 
 
-		ITEM& get(usize index) {
+		ITEM& get(handle index) {
 			
-			usize idy = index / LIMIT_X;
-			usize idx = index & (LIMIT_X - 1);
+			usize idy = index.index / LIMIT_X;
+			usize idx = index.index & (LIMIT_X - 1);
+
+			
 			return K_V_STORE[idy][idx];
 		}
 		ITEM get_copy(usize index) {
@@ -70,31 +103,36 @@ namespace volt {
 		template<typename... Args>
 		handle create(Args&&... arguments)
 		{
-			
-
-
 			usize idx, idy;
+
+			// this statement needs check to ensure hadnling of gnerations is valid
 			if (!freeIDs.empty()) {
 
-				auto index = freeIDs.back();
+				// rettrive a entry from back
+				auto index = freeIDs.front();
+				freeIDs.pop();
+				idy = index / LIMIT_X;
+				idx = index & (LIMIT_X - 1);
 
-				freeIDs.pop_back();
-
-				 idy = index / LIMIT_X;
-				 idx = index & (LIMIT_X - 1);
-	          
-				 
-
+				 //remove invalid genrations if found any
+				 while (!freeIDs.empty()&&genrations[idy][idx] == INVALID) {
+					 index = freeIDs.front();
+					 freeIDs.pop();
+					 idy = index / LIMIT_X;
+					 idx = index & (LIMIT_X - 1);
+					 
+				 }
 				K_V_STORE[idy][idx] = ITEM(std::forward<Args>(arguments)...);
 				genrations[idy][idx]++;
-				aliveIDs.insert(index);
+				//aliveIDs.insert(index);
+				occupancyMAP[idy].set_index(idx);
 				return { index,genrations[idy][idx] };
 
 			}
 
 
 			
-
+			// fresh loop doesnt need error handling of generations
 			
 
 			auto ind = counterU;
@@ -107,28 +145,46 @@ namespace volt {
 				return { INVALID,INVALID };
 			}
 
-			aliveIDs.insert(counterU);
+			
+			occupancyMAP[idy].set_index(idx);
+			if (priously_used_row != idy) {
+				K_V_STORE[idy].reserve(LIMIT_X);
+				genrations[idy].reserve(LIMIT_X);
+			}
+
+			priously_used_row = idy;
 			K_V_STORE[idy].emplace_back(ITEM(std::forward<Args>(arguments)...));
 			genrations[idy].emplace_back(1);
 			counterU++;
-			return {ind,FOPEN_MAX[idy][idx] };
+			return {ind,genrations[idy][idx]};
 
 		}
 
-		bool destroy(usize index ) {
-			auto it = aliveIDs.find(index);
-			if (it == aliveIDs.end()) {
+		bool destroy(handle index ) {
+		
+			if (index.index >= counterU) {
 				return false;
 			}
-			aliveIDs.erase(index);
+			usize idy = index.index / LIMIT_X;
+			usize idx = index.index & (LIMIT_X - 1);
+			bool isAlive = occupancyMAP[idy].get_bit(idx);
+			if (!isAlive||genrations[idy][idx] != index.gen) {
+				return false;
+			}
+	
+			occupancyMAP[idy].reset_index(idx);
+			freeIDs.push(index.index);
 			
-			freeIDs.push_back(index);
 			return true;
 		}
 
 
 		usize alive_count() {
-			return aliveIDs.size();
+			usize c = 0;
+			for (usize i = 0;i < LIMIT_Y;++i) {
+				c += occupancyMAP[i].get_alive_bits();
+			}
+			return c;
 		}
 		usize size() {
 			return counterU;
@@ -144,22 +200,29 @@ namespace volt {
 			return K_V_STORE.begin();
 		}
 
-		auto alive_indices() {
-			return aliveIDs.begin();
+		auto alive_indices() const {
+			return std::views::iota(0uz, occupancyMAP.size())
+				| std::views::transform([this](std::size_t block) {
+				return occupancyMAP[block].indices()
+					| std::views::transform([block](std::size_t local) {
+					return block * LIMIT_X + local;
+						});
+					})
+				| std::views::join;
 		}
 	private:
 
 		//hardcoded a array coutner value to be at max
-
-		usize LIMIT_X = 1ULL << 30;
+		usize priously_used_row = 0;
+		const static usize LIMIT_X = 1ULL << 10;
 		usize LIMIT_Y;
 		std::vector<std::vector<ITEM>> K_V_STORE;
 		std::vector<std::vector<u64>> genrations;
 		usize counterU{0};
 
-		
-		std::unordered_set<usize> aliveIDs;
+		std::vector<StaticBitMap<LIMIT_X>> occupancyMAP;
+	
 
-		std::vector<usize> freeIDs;
+		DynamicRingBuffer<usize> freeIDs;
 	};
 }
