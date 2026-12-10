@@ -10,12 +10,17 @@
 ///  SlotMap is a field where you store entities of same kind 
 /// </summary>
 namespace volt {
+
+
+	constexpr usize INVALID = std::numeric_limits<usize>::infinity();
 	/// <summary>
 	/// so id are 2 d 
 	/// </summary>
 	/// <typeparam name="ITEM"></typeparam>
 	template<typename ITEM>
 	class SlotMap {
+
+
 	public:
 
 
@@ -25,87 +30,77 @@ namespace volt {
 			K_V_STORE.resize(capacity);
 		}
 
-		ITEM& get(usize idy, usize idx) {
+		ITEM& get(usize index) {
+
+			usize idy = index / LIMIT_Y;
+			usize idx = index & (1 << 32 - 1);
 			return K_V_STORE[idy][idx];
 		}
-		ITEM get_copy(usize idy, usize idx) {
+		ITEM get_copy(usize index) {
+			usize idy = index / LIMIT_Y;
+			usize idx = index & (1 << 32 - 1);
 			return K_V_STORE[idy][idx];
 		}
 		template<typename... Args>
-		std::pair<usize, usize> create(Args&&... arguments)
+		usize create(Args&&... arguments)
 		{
-			ITEM I(std::forward<Args>(arguments)...);
+			
 
 
 			usize idx, idy;
 			if (!freeIDs.empty()) {
 
-				auto x = freeIDs.back();
+				auto index = freeIDs.back();
 
 				freeIDs.pop_back();
 
-				idx = x.second;
-				idy = x.first;
-
-				K_V_STORE[idy][idx] = I;
-				aliveIDs[idy].insert(idx);
-				return { idy,idx };
+				 idy = index / LIMIT_Y;
+				 idx = index & (1 << 32 - 1);
+	
+				K_V_STORE[idy][idx] = ITEM(std::forward<Args>(arguments)...);
+				aliveIDs.insert(counterU);
+				return index;
 
 			}
 
-			if (counterx +1 > LIMIT_X) {
 
-				if (LIMIT_Y < countery + 1) {
-					// panic size exceeded
-					// return sentinal pairs
-					return { INT64_MAX,INT64_MAX };
-				}
-
-
-				idx = counterx;
-				idy = countery;
-				K_V_STORE[idy].emplace_back((std::forward<Args>(arguments)...));
-				aliveIDs[idy].insert(idx);
-				counterx = 0;
-				countery += 1;
-				
-				return { idy,idx };
+			if (counterU+1==LIMIT_X*LIMIT_Y) {
+				// panic size exceeded
+				// return sentinal pairs
+				return INVALID;
 			}
 
 
+			
 
+			
+			idy = counterU / LIMIT_Y;
+			idx = counterU & (1 << 32 - 1);
+			aliveIDs.insert(counterU);
+			K_V_STORE[idy].emplace_back(ITEM(std::forward<Args>(arguments)...));
 
-			idx = counterx;
-			idy = countery;
-			counterx++;
-			aliveIDs[idy].insert(idx);
-			K_V_STORE[idy].emplace_back((std::forward<Args>(arguments)...));
-			return { idy,idx };
+			counterU++;
+			return idy*idx+idx;
 
 		}
 
-		bool destroy(usize idy, usize idx) {
-
-			auto it = aliveIDs.find(idy);
+		bool destroy(usize index ) {
+			auto it = aliveIDs.find(index);
 			if (it == aliveIDs.end()) {
 				return false;
 			}
-			it->second.erase(idx);
-
-			if (it->second.empty()) {
-				aliveIDs.erase(it);
-			}
-				
-			freeIDs.push_back({ idy,idx });
+			aliveIDs.erase(index);
+			
+			freeIDs.push_back(index);
 			return true;
 		}
 
 
 		usize alive_count() {
-			return countery * LIMIT_X + counterx - freeIDs.size();
+			return aliveIDs.size();
 		}
 		usize size() {
-			return countery * LIMIT_X + counterx;
+			return counterU;
 		}
 		
 
@@ -119,20 +114,21 @@ namespace volt {
 		}
 
 		auto alive_indices() {
-			return aliveIDs | std::views::values | std::views::join;
+			return aliveIDs.begin();
 		}
 	private:
 
 		//hardcoded a array coutner value to be at max
 
-		usize LIMIT_X = INT32_MAX;
+		usize LIMIT_X = 1ULL << 32;
 		usize LIMIT_Y;
 		std::vector<std::vector<ITEM>> K_V_STORE;
-		usize counterx{ 0 };
-		usize countery{ 0 };
+		std::vector<std::vector<u32>> genrations;
+		usize counterU{0};
 
-		std::unordered_map<usize,std::unordered_set<usize>> aliveIDs;
+		
+		std::unordered_set<usize> aliveIDs;
 
-		std::vector<std::pair<usize,usize>> freeIDs;
+		std::vector<usize> freeIDs;
 	};
 }
