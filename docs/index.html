@@ -67,43 +67,49 @@
         <a href="#chapter-02" class="nav-item">
           <span class="nav-number">CHAPTER // 02</span>
           <span class="nav-title">MEMORY ALLOCATORS <span class="badge-manga badge-stable" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">STABLE</span></span>
-          <span class="nav-subtext">Linear Arena &amp; Pool Allocators</span>
+          <span class="nav-subtext">Linear, Pool &amp; Slab / Buddy</span>
         </a>
 
         <a href="#chapter-03" class="nav-item">
           <span class="nav-number">CHAPTER // 03</span>
           <span class="nav-title">CACHE CONTAINERS <span class="badge-manga badge-stable" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">STABLE</span></span>
-          <span class="nav-subtext">FastRingBuffer &amp; SmallVector (SBO)</span>
+          <span class="nav-subtext">FastRingBuffer, SmallVector &amp; Dynamic</span>
         </a>
 
         <a href="#chapter-04" class="nav-item">
           <span class="nav-number">CHAPTER // 04</span>
-          <span class="nav-title">DATA-ORIENTED ECS <span class="badge-manga badge-experimental" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">EXPERIMENTAL</span></span>
-          <span class="nav-subtext">Archetypes &amp; Column Storage</span>
+          <span class="nav-title">SLOTMAP &amp; HANDLES <span class="badge-manga badge-stable" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">STABLE</span></span>
+          <span class="nav-subtext">2D Chunks, StaticBitMap &amp; Reuse</span>
         </a>
 
         <a href="#chapter-05" class="nav-item">
           <span class="nav-number">CHAPTER // 05</span>
-          <span class="nav-title">CONCURRENCY &amp; JOBS <span class="badge-manga badge-experimental" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">EXPERIMENTAL</span></span>
-          <span class="nav-subtext">Centralized Thread Pool</span>
+          <span class="nav-title">DATA-ORIENTED ECS <span class="badge-manga badge-experimental" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">EXPERIMENTAL</span></span>
+          <span class="nav-subtext">Registry, Each&lt;&gt; &amp; Archetypes</span>
         </a>
 
         <a href="#chapter-06" class="nav-item">
           <span class="nav-number">CHAPTER // 06</span>
-          <span class="nav-title">VERIFIED BENCHMARKS</span>
-          <span class="nav-subtext">Hardware Telemetry &amp; Baselines</span>
+          <span class="nav-title">CONCURRENCY &amp; JOBS <span class="badge-manga badge-experimental" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">EXPERIMENTAL</span></span>
+          <span class="nav-subtext">Centralized Thread Pool</span>
         </a>
 
         <a href="#chapter-07" class="nav-item">
           <span class="nav-number">CHAPTER // 07</span>
-          <span class="nav-title">API REFERENCE</span>
-          <span class="nav-subtext">Signatures, Contracts &amp; Constraints</span>
+          <span class="nav-title">VERIFIED BENCHMARKS</span>
+          <span class="nav-subtext">Hardware Telemetry &amp; Baselines</span>
         </a>
 
         <a href="#chapter-08" class="nav-item">
           <span class="nav-number">CHAPTER // 08</span>
-          <span class="nav-title">ROADMAP &amp; NON-GOALS</span>
-          <span class="nav-subtext">Concrete Goals &amp; Out-of-Scope</span>
+          <span class="nav-title">API REFERENCE</span>
+          <span class="nav-subtext">Signatures, Contracts &amp; Constraints</span>
+        </a>
+
+        <a href="#chapter-09" class="nav-item">
+          <span class="nav-number">CHAPTER // 09</span>
+          <span class="nav-title">DEVLOG &amp; ROADMAP</span>
+          <span class="nav-subtext">Devlogs, Targets &amp; Non-Goals</span>
         </a>
       </nav>
 
@@ -175,7 +181,7 @@
 
 <span class="hl-comment"># Option A: Subdirectory or FetchContent</span>
 <span class="hl-keyword">add_subdirectory</span>(path/to/volt)
-<span class="hl-keyword">target_link_libraries</span>(my_target <span class="hl-keyword">PRIVATE</span> volt)
+<span class="hl-keyword">target_link_libraries</span>(my_target <span class="hl-keyword">PRIVATE</span> Volt)
 
 <span class="hl-comment"># Option B: Direct interface include</span>
 <span class="hl-keyword">target_include_directories</span>(my_target <span class="hl-keyword">PRIVATE</span> path/to/volt/include)</code></pre>
@@ -211,10 +217,16 @@
           </div>
         </div>
 
-        <div style="background: #fafafa; border: var(--border-thin); padding: 12px 16px; font-family: var(--font-mono); font-size: 0.8rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <div style="background: #fafafa; border: var(--border-thin); padding: 12px 16px; font-family: var(--font-mono); font-size: 0.8rem; display: flex; flex-direction: column; gap: 6px;">
           <div>
             <strong>STANDALONE COMPILATION COMMAND:</strong>
             <code>g++ -std=c++23 -O3 -march=native -I./include main.cpp -lpthread -o my_app</code>
+          </div>
+          <div>
+            <strong>RUN UNIT TESTS (SLOTMAP 14/14 + ECS 8/8):</strong>
+            <code>g++ -std=c++23 -O2 -I./include -I./tests tests/basic.cpp -o volt_tests &amp;&amp; ./volt_tests</code>
+            &nbsp;|&nbsp;
+            <code>g++ -std=c++23 -O2 -I./include -I./tests tests/ecs_gtest.cpp -o volt_ecs_gtest &amp;&amp; ./volt_ecs_gtest</code>
           </div>
         </div>
       </section>
@@ -757,6 +769,7 @@
             <div class="tabs-header">
               <button class="tab-btn active" data-tab-target="tab-linear-alloc" onclick="switchDocTab('allocators-code', 'tab-linear-alloc')">LinearAllocator.hpp <span class="badge-manga badge-stable" style="font-size: 0.65rem; padding: 0 4px;">STABLE</span></button>
               <button class="tab-btn" data-tab-target="tab-pool-alloc" onclick="switchDocTab('allocators-code', 'tab-pool-alloc')">PoolAllocator.hpp <span class="badge-manga badge-stable" style="font-size: 0.65rem; padding: 0 4px;">STABLE</span></button>
+              <button class="tab-btn" data-tab-target="tab-slab-alloc" onclick="switchDocTab('allocators-code', 'tab-slab-alloc')">SlabAllocator.hpp <span class="badge-manga badge-experimental" style="font-size: 0.65rem; padding: 0 4px;">EXPERIMENTAL</span></button>
               <button class="tab-btn" data-tab-target="tab-buddy-alloc" onclick="switchDocTab('allocators-code', 'tab-buddy-alloc')">BuddyAllocator.hpp <span class="badge-manga badge-experimental" style="font-size: 0.65rem; padding: 0 4px;">EXPERIMENTAL</span></button>
             </div>
 
@@ -861,13 +874,43 @@
 }</code></pre>
             </div>
 
+            <div id="tab-slab-alloc" class="tab-pane code-box">
+              <div class="code-box-header">
+                <span class="code-box-title">volt/memory/SlabAllocator.hpp</span>
+                <span class="badge-manga badge-experimental">EXPERIMENTAL // 64-SLOT BITMAP</span>
+              </div>
+              <div style="background: #fff8f8; border-bottom: var(--border-thin); padding: 8px 12px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--alert-crimson);">
+                <strong>STATUS: EXPERIMENTAL</strong> — Uses 64-element slabs tracked via <code>std::uint64_t free_mask</code> and <code>std::countr_zero</code>. Lacks unit tests &amp; benchmarks so far. (A companion <code>TreeAllocator.hpp</code> RB-tree draft also exists in-tree.)
+              </div>
+              <pre class="code-pre"><code><span class="hl-keyword">template</span>&lt;<span class="hl-keyword">typename</span> T&gt;
+<span class="hl-keyword">class</span> <span class="hl-type">SlabAllocator</span> {
+    <span class="hl-keyword">static constexpr</span> <span class="hl-type">std::size_t</span> SlabCapacity = 64;
+    <span class="hl-keyword">struct</span> <span class="hl-type">Slab</span> { T* memory = <span class="hl-keyword">nullptr</span>; <span class="hl-type">std::uint64_t</span> free_mask = ~<span class="hl-type">std::uint64_t</span>{0}; };
+<span class="hl-keyword">public</span>:
+    T* <span class="hl-type">allocate</span>() {
+        <span class="hl-keyword">for</span> (<span class="hl-keyword">auto</span>&amp; slab : slabs_) {
+            <span class="hl-keyword">if</span> (slab.free_mask != 0) {
+                <span class="hl-keyword">const</span> <span class="hl-type">usize</span> index = <span class="hl-type">std::countr_zero</span>(slab.free_mask);
+                slab.free_mask &amp;= ~(<span class="hl-type">std::uint64_t</span>{1} &lt;&lt; index);
+                <span class="hl-keyword">return</span> slab.memory + index;
+            }
+        }
+        slabs_.push_back(create_slab());
+        Slab&amp; slab = slabs_.back();
+        <span class="hl-keyword">const</span> <span class="hl-type">std::size_t</span> index = <span class="hl-type">std::countr_zero</span>(slab.free_mask);
+        slab.free_mask &amp;= ~(<span class="hl-type">std::uint64_t</span>{1} &lt;&lt; index);
+        <span class="hl-keyword">return</span> slab.memory + index;
+    }
+};</code></pre>
+            </div>
+
             <div id="tab-buddy-alloc" class="tab-pane code-box">
               <div class="code-box-header">
                 <span class="code-box-title">volt/memory/BuddyAllocator.hpp</span>
                 <span class="badge-manga badge-experimental">EXPERIMENTAL / IN PROGRESS</span>
               </div>
               <div style="background: #fff8f8; border-bottom: var(--border-thin); padding: 8px 12px; font-family: var(--font-mono); font-size: 0.75rem; color: var(--alert-crimson);">
-                <strong>STATUS: EXPERIMENTAL / IN PROGRESS</strong> — BuddyAllocator is an active prototype. It is excluded from the verified benchmark suite until fully stabilized.
+                <strong>STATUS: EXPERIMENTAL / IN PROGRESS</strong> — BuddyAllocator has an active block-splitting bug (<code>block - split_block</code> instead of assignment, causing benchmark checksum mismatch 408157 vs 499500) and is excluded from the verified benchmark table.
               </div>
               <pre class="code-pre"><code><span class="hl-keyword">#pragma once</span>
 <span class="hl-keyword">#include</span> &lt;bit&gt;
@@ -983,6 +1026,21 @@
 };</code></pre>
           </div>
 
+          <div class="prose-grid">
+            <div class="fact-item">
+              <h5>DynamicRingBuffer&lt;T&gt; <span class="badge-manga badge-stable" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">STABLE</span></h5>
+              <p>
+                <code>volt::DynamicRingBuffer&lt;T&gt;</code> provides a runtime-capacity circular queue backed by raw <code>::operator new</code> storage and <code>std::construct_at</code> / <code>std::destroy_at</code>. When <code>full()</code>, <code>push()</code> doubles capacity (default 8) with exception-safe moves. Currently powers <code>SlotMap&lt;ITEM&gt;::freeIDs</code> for FIFO slot reuse.
+              </p>
+            </div>
+            <div class="fact-item">
+              <h5>OverWriteBuffer&lt;Item, Cap&gt; <span class="badge-manga badge-experimental" style="font-size: 0.65rem; padding: 1px 4px; vertical-align: middle;">DRAFT</span></h5>
+              <p>
+                Added on Dec 6, 2026 in <code>volt/Containers/OverWriteBuffer.hpp</code> as an early prototype exploring automatic power-of-two rounding for overwriting buffers. Currently an incomplete draft that does not yet compile standalone; use <code>FastRingBuffer::push_overwrite()</code> for working overwrite semantics.
+              </p>
+            </div>
+          </div>
+
           <!-- LIMITATIONS BOX: CACHE CONTAINERS -->
           <div class="limitations-box">
             <h5>
@@ -990,9 +1048,9 @@
               CRITICAL LIMITATIONS &amp; MECHANICAL CONSTRAINTS: CONTAINERS
             </h5>
             <ul>
-              <li><strong>SmallVector Heap Fallback:</strong> <code>SmallVector&lt;T, N&gt;</code> only avoids heap allocations while size $\le N$. Exceeding $N$ elements causes heap allocation via <code>std::allocator</code>, sacrificing stack locality. Large values of $N$ will bloat the stack footprint.</li>
+              <li><strong>SmallVector Heap Fallback:</strong> <code>SmallVector&lt;T, N&gt;</code> only avoids heap allocations while size $\le N$. Exceeding $N$ elements causes heap allocation via <code>::operator new</code> with explicit alignment, sacrificing stack locality. Large values of $N$ will bloat the stack footprint.</li>
               <li><strong>FastRingBuffer Single-Threaded Contract:</strong> <code>FastRingBuffer</code> does NOT use atomics or memory barriers; it is strictly intended for single-threaded usage. For multi-threaded lock-free communication, use <code>SPSCQueueStatic</code>.</li>
-              <li><strong>RingBuffer Overwrite Behavior:</strong> <code>RingBuffer&lt;T, Cap&gt;</code> implements circular sliding-window semantics: pushing to a full ring buffer silently overwrites the oldest element. If loss of old data is unacceptable, check <code>full()</code> before pushing or use <code>FastRingBuffer</code>.</li>
+              <li><strong>RingBuffer Throws on Overflow vs push_overwrite():</strong> <code>volt::RingBuffer&lt;T, Cap&gt;::push()</code> throws <code>std::overflow_error</code> when full. For bounded FIFO eviction of the oldest item on overflow, use <code>FastRingBuffer::push_overwrite()</code>.</li>
             </ul>
           </div>
 
@@ -1000,25 +1058,261 @@
 
       </section>
 
-      <!-- CHAPTER 04: DATA-ORIENTED ECS -->
+      <!-- CHAPTER 04: SLOTMAP & GENERATIONAL HANDLES -->
       <section id="chapter-04" class="doc-chapter-section">
-        
+
         <article class="panel">
           <div class="panel-header-strip">
             <div class="panel-title-group">
               <span class="panel-number">04</span>
-              <h2 class="panel-main-title">DATA-ORIENTED ECS: ARCHETYPES &amp; COLUMN STORAGE (EXPERIMENTAL)</h2>
+              <h2 class="panel-main-title">SLOTMAP &amp; GENERATIONAL HANDLES</h2>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <span class="badge-manga badge-experimental">[ EXPERIMENTAL / IN PROGRESS ]</span>
-              <span class="badge-manga inverted">STRUCT-OF-ARRAYS (SoA)</span>
-              <span class="badge-manga">SWAP-AND-POP O(1)</span>
-              <span class="badge-manga">64-BIT BITMASKS</span>
+              <span class="badge-manga badge-stable">[ STABLE ]</span>
+              <span class="badge-manga inverted">2D CHUNKED STORAGE</span>
+              <span class="badge-manga">STATICBITMAP OCCUPANCY</span>
+              <span class="badge-manga">FIFO SLOT REUSE</span>
             </div>
           </div>
 
           <p style="margin-bottom: 16px;">
-            The Volt Entity Component System (ECS) implements a modern <strong>Archetype-based storage architecture</strong>. Rather than storing components scattered in heap nodes or polymorphic entity wrappers, entities sharing identical component combinations reside in contiguous, column-oriented archetype tables.
+            <code>volt::SlotMap&lt;ITEM&gt;</code> (<code>include/volt/DB/SlotMap.hpp</code>) solves fixed-budget storage for 100,000+ dynamically created and destroyed objects without <code>std::unordered_map</code> heap-node allocation or stale-reference aliasing. Externally, callers hold a compact value handle <code>volt::handle { usize index; usize gen; }</code>. Internally, slots live inside fixed-width rows paired with generational counters, a <code>StaticBitMap&lt;1024&gt;</code> occupancy bitset, and a FIFO <code>DynamicRingBuffer&lt;usize&gt;</code> free list.
+          </p>
+
+          <div class="prose-grid">
+            <div class="fact-item">
+              <h5>1D-OVER-2D CHUNKED POINTER STABILITY</h5>
+              <p>
+                Each row has compile-time width <code>LIMIT_X = 1024</code> (<code>1ULL &lt;&lt; 10</code>). Any 1D handle index decodes without division using bit operations: row <code>idy = index / 1024</code> and column <code>idx = index &amp; 1023</code>. Because rows pre-reserve 1,024 slots on entry, creating 100,000 objects across 98 chunks produces <strong>zero element relocations</strong>.
+              </p>
+            </div>
+            <div class="fact-item">
+              <h5>STATICBITMAP OCCUPANCY &amp; FIFO REUSE</h5>
+              <p>
+                Commit <code>7102dd6</code> (Dec 11) replaced <code>std::unordered_set&lt;usize&gt; aliveIDs</code> with <code>std::vector&lt;StaticBitMap&lt;1024&gt;&gt; occupancyMAP</code> (<code>std::bitset&lt;1024&gt;</code>, <code>128 B/row</code>) and a <code>DynamicRingBuffer&lt;usize&gt;</code> free queue. This cut 100K churn latency from <code>26.19 ns</code> down to <code>9.51 ns/op</code> and enabled <code>4.51x</code> faster sparse scanning via C++23 ranges (<code>alive_indices()</code>).
+              </p>
+            </div>
+          </div>
+
+          <!-- Spot-Color Manga Panel Strip: SlotMap Mechanics -->
+          <div style="margin: 24px 0;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+              <span class="heading-inverted">PANEL STRIP 2 // GENERATIONAL VALIDATION &amp; 2D ROW ARCHITECTURE</span>
+              <span class="badge-manga">LIMIT_X = 1024 (BITMASK 0x3FF)</span>
+            </div>
+
+            <div class="panel-strip-grid">
+              <!-- Panel 4.A: Stale Handle Rejection -->
+              <div class="manga-subpanel">
+                <div class="subpanel-header">
+                  <span class="subpanel-tag">PANEL 4.A // TWO-GATE HANDLE VALIDATION</span>
+                  <span class="sfx-bubble critical">STALE PROBE REJECTED</span>
+                </div>
+
+                <div class="svg-diagram-wrapper">
+                  <svg class="manga-vector" viewBox="0 0 540 220" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="2" y="2" width="536" height="216" fill="#ffffff" stroke="#000000" stroke-width="3" />
+                    <rect x="2" y="2" width="536" height="26" fill="#000000" />
+                    <text x="12" y="19" fill="#ffffff" font-family="'Anton', sans-serif" font-size="13">try_get(handle { index, gen }) -&gt; BITMAP GATE &amp; GENERATION GATE</text>
+
+                    <!-- Handle Struct -->
+                    <rect x="16" y="42" width="145" height="62" fill="#ffffff" stroke="#000000" stroke-width="3" />
+                    <rect x="16" y="42" width="145" height="20" fill="#000000" />
+                    <text x="24" y="56" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">volt::handle (16B)</text>
+                    <text x="24" y="78" font-family="'JetBrains Mono', monospace" font-size="10">index = 1029</text>
+                    <text x="24" y="95" font-family="'JetBrains Mono', monospace" font-size="10">gen   = 1 (OLD)</text>
+
+                    <!-- Split Arrow -->
+                    <path d="M 161,73 L 195,73" stroke="#000000" stroke-width="3" />
+                    <polygon points="201,73 191,68 191,78" fill="#000000" />
+
+                    <!-- Bitwise Decode Box -->
+                    <rect x="203" y="42" width="145" height="62" fill="#ffffff" stroke="#000000" stroke-width="2" />
+                    <text x="211" y="61" font-family="'Anton', sans-serif" font-size="11">1-CYCLE DECODE</text>
+                    <text x="211" y="79" font-family="'JetBrains Mono', monospace" font-size="10">idy = idx &gt;&gt; 10 [1]</text>
+                    <text x="211" y="96" font-family="'JetBrains Mono', monospace" font-size="10">idx = id &amp; 1023 [5]</text>
+
+                    <!-- Gate Arrow -->
+                    <path d="M 275,104 L 275,126" stroke="#000000" stroke-width="3" />
+                    <polygon points="275,132 270,122 280,122" fill="#000000" />
+
+                    <!-- Gate 1 + Gate 2 -->
+                    <rect x="16" y="134" width="230" height="68" fill="#ffffff" stroke="#000000" stroke-width="2" />
+                    <text x="24" y="153" font-family="'Anton', sans-serif" font-size="11">GATE 1: occupancyMAP[1].get_bit(5)</text>
+                    <text x="24" y="171" font-family="'JetBrains Mono', monospace" font-size="10">bit == 0 (destroyed) -&gt; nullopt</text>
+                    <text x="24" y="188" font-family="'JetBrains Mono', monospace" font-size="10">bit == 1 (occupied)  -&gt; check gen</text>
+
+                    <rect x="258" y="134" width="265" height="68" fill="#e62e2d" stroke="#000000" stroke-width="3" />
+                    <text x="268" y="154" fill="#ffffff" font-family="'Anton', sans-serif" font-size="12">GATE 2: genrations[1][5] == 2 != 1</text>
+                    <text x="268" y="173" fill="#ffffff" font-family="'JetBrains Mono', monospace" font-size="10">STALE ALIAS DETECTED ON REUSED SLOT</text>
+                    <text x="268" y="191" fill="#ffffff" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="bold">RETURN std::nullopt (0 LEAKS)</text>
+                  </svg>
+                </div>
+
+                <p style="font-size: 0.88rem; margin-top: 8px; line-height: 1.5;">
+                  Even when freed slot <code>1029</code> is immediately recycled for a new object, <code>genrations[idy][idx]</code> increments to <code>2</code>. All prior handles holding <code>gen=1</code> fail the branch check and return <code>std::nullopt</code>.
+                </p>
+              </div>
+
+              <!-- Panel 4.B: Chunked Rows + Bitmap -->
+              <div class="manga-subpanel">
+                <div class="subpanel-header">
+                  <span class="subpanel-tag">PANEL 4.B // CHUNKED ROWS &amp; BITSET</span>
+                  <span class="sfx-bubble spot-yellow">98 ROWS: 0 RELOCS</span>
+                </div>
+
+                <div class="svg-diagram-wrapper">
+                  <svg class="manga-vector" viewBox="0 0 540 220" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="2" y="2" width="536" height="216" fill="#ffffff" stroke="#000000" stroke-width="3" />
+                    <rect x="2" y="2" width="536" height="26" fill="#000000" />
+                    <text x="12" y="19" fill="#ffffff" font-family="'Anton', sans-serif" font-size="13">PARALLELED 2D ARRAYS + STATICBITMAP&lt;1024&gt; + FIFO RING QUEUE</text>
+
+                    <!-- Row 0 -->
+                    <rect x="16" y="42" width="320" height="44" fill="#ffffff" stroke="#000000" stroke-width="2" />
+                    <rect x="16" y="42" width="76" height="44" fill="#000000" />
+                    <text x="22" y="68" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">ROW 0 [1024]</text>
+                    <text x="102" y="62" font-family="'JetBrains Mono', monospace" font-size="10">K_V_STORE[0]  reserved(1024)</text>
+                    <text x="102" y="78" font-family="'JetBrains Mono', monospace" font-size="10">genrations[0] [1, 2, 1, ...]</text>
+
+                    <!-- Row 1 -->
+                    <rect x="16" y="96" width="320" height="44" fill="#ffffff" stroke="#000000" stroke-width="2" />
+                    <rect x="16" y="96" width="76" height="44" fill="#000000" />
+                    <text x="22" y="122" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">ROW 1 [1024]</text>
+                    <text x="102" y="116" font-family="'JetBrains Mono', monospace" font-size="10">K_V_STORE[1]  reserved(1024)</text>
+                    <text x="102" y="132" font-family="'JetBrains Mono', monospace" font-size="10">genrations[1] [1, 1, ...]</text>
+
+                    <!-- occupancyMAP -->
+                    <rect x="348" y="42" width="176" height="98" fill="#ffd600" stroke="#000000" stroke-width="3" />
+                    <text x="358" y="63" font-family="'Anton', sans-serif" font-size="12">occupancyMAP (128B/ROW)</text>
+                    <text x="358" y="83" font-family="'JetBrains Mono', monospace" font-size="10">StaticBitMap&lt;1024&gt;</text>
+                    <text x="358" y="101" font-family="'JetBrains Mono', monospace" font-size="10">[10110111...110]</text>
+                    <text x="358" y="120" font-family="'JetBrains Mono', monospace" font-size="9">std::bitset::count()</text>
+                    <text x="358" y="133" font-family="'JetBrains Mono', monospace" font-size="9">alive_indices() view</text>
+
+                    <!-- FIFO Free Ring Buffer -->
+                    <rect x="16" y="152" width="508" height="50" fill="#fafafa" stroke="#000000" stroke-width="2" />
+                    <rect x="16" y="152" width="175" height="50" fill="#000000" />
+                    <text x="24" y="174" fill="#ffffff" font-family="'Anton', sans-serif" font-size="12">DynamicRingBuffer</text>
+                    <text x="24" y="191" fill="#ffffff" font-family="'JetBrains Mono', monospace" font-size="10">freeIDs (FIFO QUEUE)</text>
+                    <text x="205" y="175" font-family="'JetBrains Mono', monospace" font-size="10">destroy() -&gt; reset_index(idx) -&gt; freeIDs.push(index)</text>
+                    <text x="205" y="193" font-family="'JetBrains Mono', monospace" font-size="10">create()  -&gt; freeIDs.front()/pop() -&gt; gen++ (O(1))</text>
+                  </svg>
+                </div>
+
+                <p style="font-size: 0.88rem; margin-top: 8px; line-height: 1.5;">
+                  Total metadata overhead stays tightly bounded: 1,024-bit bitsets consume just <code>12.50 KiB</code> across 100 rows (<code>102,400</code> slot capacity), while <code>64 B</code> objects + <code>8 B</code> generations occupy <code>6.87 MiB</code> (<code>72 B/slot</code>).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Verified 100K Stats Strip -->
+          <div class="verification-grid">
+            <div class="verification-stat spot-pass">
+              <div class="verification-stat-label">UNIT TEST SUITE</div>
+              <div class="verification-stat-val">14 / 14 PASSED</div>
+              <div class="verification-stat-sub">VoltSlotMapTest (7 ms, GCC -O2) + 10K oracle</div>
+            </div>
+            <div class="verification-stat spot-pass">
+              <div class="verification-stat-label">100K ADDRESS STABILITY</div>
+              <div class="verification-stat-val">98 ROWS / 0 RELOCS</div>
+              <div class="verification-stat-sub">100,000 / 100,000 objects created stably</div>
+            </div>
+            <div class="verification-stat spot-pass">
+              <div class="verification-stat-label">STALE REFERENCE AUDIT</div>
+              <div class="verification-stat-val">200K PROBES / 0 LEAKS</div>
+              <div class="verification-stat-sub">4 waves of 50K churn; size() capped at 100K</div>
+            </div>
+            <div class="verification-stat">
+              <div class="verification-stat-label">STORAGE FOOTPRINT</div>
+              <div class="verification-stat-val">6.87 MiB + 12.5 KiB</div>
+              <div class="verification-stat-sub">72 B/slot data+gen + 128 B/row StaticBitMap</div>
+            </div>
+          </div>
+
+          <!-- Source Code Panel: SlotMap.hpp & StaticBitMap -->
+          <div class="code-box" style="margin-top: 16px;">
+            <div class="code-box-header">
+              <span class="code-box-title">volt/DB/SlotMap.hpp + StaticBitMap&lt;cap&gt;</span>
+              <span class="badge-manga badge-stable">ACTUAL IMPLEMENTATION</span>
+            </div>
+            <pre class="code-pre"><code><span class="hl-keyword">template</span>&lt;<span class="hl-keyword">typename</span> ITEM&gt;
+<span class="hl-keyword">class</span> <span class="hl-type">SlotMap</span> {
+<span class="hl-keyword">public</span>:
+    std::optional&lt;std::reference_wrapper&lt;ITEM&gt;&gt; <span class="hl-type">try_get</span>(handle index) {
+        <span class="hl-keyword">if</span> (index.index &gt;= counterU) <span class="hl-keyword">return</span> std::nullopt;
+        <span class="hl-type">usize</span> idy = index.index / LIMIT_X;
+        <span class="hl-type">usize</span> idx = index.index &amp; (LIMIT_X - 1);
+        <span class="hl-type">bool</span> isAlive = occupancyMAP[idy].get_bit(idx);
+        <span class="hl-keyword">if</span> (!isAlive || genrations[idy][idx] != index.gen) <span class="hl-keyword">return</span> std::nullopt;
+        <span class="hl-keyword">return</span> K_V_STORE[idy][idx];
+    }
+
+    <span class="hl-type">bool</span> <span class="hl-type">destroy</span>(handle index) {
+        <span class="hl-keyword">if</span> (index.index &gt;= counterU) <span class="hl-keyword">return false</span>;
+        <span class="hl-type">usize</span> idy = index.index / LIMIT_X;
+        <span class="hl-type">usize</span> idx = index.index &amp; (LIMIT_X - 1);
+        <span class="hl-keyword">if</span> (!occupancyMAP[idy].get_bit(idx) || genrations[idy][idx] != index.gen) <span class="hl-keyword">return false</span>;
+        occupancyMAP[idy].reset_index(idx);
+        freeIDs.push(index.index);
+        <span class="hl-keyword">return true</span>;
+    }
+
+    <span class="hl-keyword">auto</span> <span class="hl-type">alive_indices</span>() <span class="hl-keyword">const</span> {
+        <span class="hl-keyword">return</span> std::views::iota(0uz, occupancyMAP.size())
+            | std::views::transform([<span class="hl-keyword">this</span>](std::size_t block) {
+                <span class="hl-keyword">return</span> occupancyMAP[block].indices()
+                    | std::views::transform([block](std::size_t local) { <span class="hl-keyword">return</span> block * LIMIT_X + local; });
+            }) | std::views::join;
+    }
+};</code></pre>
+          </div>
+
+          <!-- Experimental Companion Note: Domain -->
+          <div style="margin-top: 16px; background: #fafafa; border: var(--border-medium); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <span class="badge-manga badge-experimental" style="margin-right: 6px;">EXPERIMENTAL DRAFT</span>
+              <strong><code>volt::Domain</code> (<code>volt/DB/Domain.hpp</code>):</strong>
+              <span style="font-size: 0.9rem;">Early container prototype intended to group multiple heterogeneous <code>SlotMap</code> instances under runtime IDs. Currently stores <code>std::unordered_map&lt;usize, std::unique_ptr&lt;SlotMap&lt;std::any&gt;&gt;&gt;</code> with incomplete copy stubs (<code>add_copy</code>, <code>get_copy</code>).</span>
+            </div>
+          </div>
+
+          <!-- LIMITATIONS BOX: SLOTMAP -->
+          <div class="limitations-box">
+            <h5>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 10h2v4h-2zm0 6h2v2h-2z"/></svg>
+              CRITICAL LIMITATIONS &amp; MECHANICAL CONSTRAINTS: SLOTMAP
+            </h5>
+            <ul>
+              <li><strong>Fixed Row Ceiling:</strong> <code>SlotMap(capacity)</code> allocates <code>capacity</code> rows of 1,024 slots each (<code>counterU + 1 == LIMIT_X * LIMIT_Y</code> returns <code>{INVALID, INVALID}</code>). Exceeding capacity does not dynamically grow rows.</li>
+              <li><strong>Lazy Overwrite Destruction:</strong> <code>destroy()</code> clears the <code>StaticBitMap</code> bit and pushes the index onto <code>freeIDs</code>, but leaves the existing <code>ITEM</code> instance constructed until a future <code>create()</code> overwrites that slot or the <code>SlotMap</code> destructs.</li>
+              <li><strong>Unchecked Direct Getters &amp; Single-Threaded Only:</strong> <code>get(handle)</code> and <code>get_copy(usize)</code> skip both liveness and generation validation; callers must only pass verified live handles. No thread synchronization or atomics are used internally.</li>
+            </ul>
+          </div>
+
+        </article>
+
+      </section>
+
+      <!-- CHAPTER 05: DATA-ORIENTED ECS -->
+      <section id="chapter-05" class="doc-chapter-section">
+        
+        <article class="panel">
+          <div class="panel-header-strip">
+            <div class="panel-title-group">
+              <span class="panel-number">05</span>
+              <h2 class="panel-main-title">DATA-ORIENTED ECS: REGISTRY &amp; ARCHETYPES (EXPERIMENTAL)</h2>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <span class="badge-manga badge-experimental">[ EXPERIMENTAL ]</span>
+              <span class="badge-manga badge-stable">8/8 UNIT TESTS PASS</span>
+              <span class="badge-manga inverted">STRUCT-OF-ARRAYS (SoA)</span>
+              <span class="badge-manga">SWAP-AND-POP O(1)</span>
+            </div>
+          </div>
+
+          <p style="margin-bottom: 16px;">
+            The Volt Entity Component System (ECS) combines <code>volt::Registry</code> (<code>include/volt/ECS/Registry.hpp</code>), generational <code>volt::Entity</code> handles (<code>{ u32 id; u32 generation; }</code>), and contiguous <code>Archetype</code> column storage. Entities with identical component masks live together in contiguous Struct-of-Arrays (SoA) vectors queried via <code>Registry::Each&lt;Comps...&gt;()</code>.
           </p>
 
           <div class="svg-diagram-wrapper" style="margin-bottom: 20px;">
@@ -1027,73 +1321,76 @@
               
               <!-- Archetype Header -->
               <rect x="2" y="2" width="536" height="26" fill="#000000" />
-              <text x="12" y="19" fill="#ffffff" font-family="'Anton', sans-serif" font-size="13">ARCHETYPE: [TRANSFORM + VELOCITY + RIGIDBODY] (COMPONENT MASK = 0b00000111)</text>
+              <text x="12" y="19" fill="#ffffff" font-family="'Anton', sans-serif" font-size="13">ARCHETYPE: [POSITION + VELOCITY] (64-BIT COMPONENT MASK = 0b00000011)</text>
 
               <!-- Entities Column -->
-              <rect x="15" y="38" width="110" height="110" fill="#ffffff" stroke="#000000" stroke-width="2" />
-              <rect x="15" y="38" width="110" height="24" fill="#000000" />
-              <text x="25" y="54" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">ENTITIES (U32)</text>
-              <text x="25" y="80" font-family="'JetBrains Mono', monospace" font-size="10">Row 0: Entity #1</text>
-              <text x="25" y="102" font-family="'JetBrains Mono', monospace" font-size="10">Row 1: Entity #4</text>
-              <text x="25" y="124" font-family="'JetBrains Mono', monospace" font-size="10">Row 2: Entity #9</text>
+              <rect x="15" y="38" width="120" height="110" fill="#ffffff" stroke="#000000" stroke-width="2" />
+              <rect x="15" y="38" width="120" height="24" fill="#000000" />
+              <text x="23" y="54" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">ENTITY (ID + GEN)</text>
+              <text x="23" y="80" font-family="'JetBrains Mono', monospace" font-size="10">Row 0: {id:1, g:0}</text>
+              <text x="23" y="102" font-family="'JetBrains Mono', monospace" font-size="10">Row 1: {id:4, g:2}</text>
+              <text x="23" y="124" font-family="'JetBrains Mono', monospace" font-size="10">Row 2: {id:9, g:1}</text>
 
-              <!-- Component Column 1: Transform -->
-              <rect x="135" y="38" width="125" height="110" fill="#ffffff" stroke="#000000" stroke-width="2" />
-              <rect x="135" y="38" width="125" height="24" fill="#000000" />
-              <text x="145" y="54" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">COL 0: TRANSFORM</text>
-              <text x="145" y="80" font-family="'JetBrains Mono', monospace" font-size="9">Vec3(1.0, 0.0, 2.0)</text>
-              <text x="145" y="102" font-family="'JetBrains Mono', monospace" font-size="9">Vec3(4.5, 1.2, 0.0)</text>
-              <text x="145" y="124" font-family="'JetBrains Mono', monospace" font-size="9">Vec3(0.0, 9.8, 3.1)</text>
+              <!-- Component Column 1: Position -->
+              <rect x="145" y="38" width="120" height="110" fill="#ffffff" stroke="#000000" stroke-width="2" />
+              <rect x="145" y="38" width="120" height="24" fill="#000000" />
+              <text x="153" y="54" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">COL 0: POSITION</text>
+              <text x="153" y="80" font-family="'JetBrains Mono', monospace" font-size="9">Pos(1.0f, 0.0f)</text>
+              <text x="153" y="102" font-family="'JetBrains Mono', monospace" font-size="9">Pos(4.5f, 1.2f)</text>
+              <text x="153" y="124" font-family="'JetBrains Mono', monospace" font-size="9">Pos(0.0f, 9.8f)</text>
 
               <!-- Component Column 2: Velocity -->
-              <rect x="270" y="38" width="125" height="110" fill="#ffffff" stroke="#000000" stroke-width="2" />
-              <rect x="270" y="38" width="125" height="24" fill="#000000" />
-              <text x="280" y="54" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">COL 1: VELOCITY</text>
-              <text x="280" y="80" font-family="'JetBrains Mono', monospace" font-size="9">Vec3(0.0, 0.0, 0.0)</text>
-              <text x="280" y="102" font-family="'JetBrains Mono', monospace" font-size="9">Vec3(1.2, 0.0, 0.5)</text>
-              <text x="280" y="124" font-family="'JetBrains Mono', monospace" font-size="9">Vec3(0.1, -9.8, 0)</text>
+              <rect x="275" y="38" width="120" height="110" fill="#ffffff" stroke="#000000" stroke-width="2" />
+              <rect x="275" y="38" width="120" height="24" fill="#000000" />
+              <text x="283" y="54" fill="#ffffff" font-family="'Anton', sans-serif" font-size="11">COL 1: VELOCITY</text>
+              <text x="283" y="80" font-family="'JetBrains Mono', monospace" font-size="9">Vel(0.0f, 0.0f)</text>
+              <text x="283" y="102" font-family="'JetBrains Mono', monospace" font-size="9">Vel(1.2f, 0.5f)</text>
+              <text x="283" y="124" font-family="'JetBrains Mono', monospace" font-size="9">Vel(0.1f, -9.8f)</text>
 
-              <!-- Prefetch Vector Arrow -->
-              <path d="M 410,90 L 515,90" stroke="#000000" stroke-width="3" />
+              <!-- Each<Comps...> Vector Arrow -->
+              <path d="M 405,90 L 515,90" stroke="#000000" stroke-width="3" />
               <polygon points="525,90 515,84 515,96" fill="#000000" />
-              <text x="410" y="78" font-family="'Anton', sans-serif" font-size="10">SIMD STREAM PREFETCH</text>
-              <text x="410" y="112" font-family="'JetBrains Mono', monospace" font-size="8">SEQUENTIAL BUFFER STREAM</text>
+              <text x="405" y="75" font-family="'Anton', sans-serif" font-size="10">Registry::Each&lt;&gt;()</text>
+              <text x="405" y="112" font-family="'JetBrains Mono', monospace" font-size="8">SEQUENTIAL COLUMN LOOP</text>
             </svg>
           </div>
 
           <div class="prose-grid">
             <div class="fact-item">
-              <h5>CONTIGUOUS COLUMN STORAGE (SoA)</h5>
+              <h5>POINTER-AS-LIVENESS IN ENTITYRECORD</h5>
               <p>
-                Components reside in contiguous column vectors managed via <code>Archetype::register_column&lt;T&gt;()</code> and <code>Archetype::get_column&lt;T&gt;()</code>. This Struct-of-Arrays (SoA) layout preserves spatial locality. Multi-component join queries (e.g. <code>view&lt;Transform, Velocity&gt;()</code>) are planned future work.
+                Commit <code>4a5d103</code> removed the redundant <code>bool alive</code> flag from <code>volt::EntityRecord { Archetype* archetype; u32 row; u32 generation; }</code>. Liveness is checked directly via <code>records[id].archetype != nullptr &amp;&amp; records[id].generation == e.generation</code>, saving struct padding bytes.
               </p>
             </div>
             <div class="fact-item">
-              <h5>SWAP-AND-POP DELETION IN O(1)</h5>
+              <h5>ARCHETYPE MIGRATION &amp; EACH&lt;COMPS...&gt;</h5>
               <p>
-                When an entity is destroyed or transitions archetypes, its row is swapped with the trailing row: <code>data[row] = std::move(data.back()); data.pop_back();</code>. Row deletion remains strictly $O(1)$ without memory holes.
+                Calling <code>emplaceComponent&lt;T&gt;(e, args...)</code> or <code>removeComponent&lt;T&gt;(e)</code> migrates surviving component rows via <code>move_row_to</code> and compacts the source archetype via <code>swap_pop</code>. <code>Registry::Each&lt;Comps...&gt;(fn)</code> iterates matching archetypes directly.
               </p>
             </div>
           </div>
 
           <div class="code-box" style="margin-top: 16px;">
             <div class="code-box-header">
-              <span class="code-box-title">volt/ECS/Archetype.hpp</span>
-              <span class="badge-manga">DATA-ORIENTED C++23</span>
+              <span class="code-box-title">volt/ECS/Registry.hpp + Archetype.hpp</span>
+              <span class="badge-manga">TESTED IN ECS_GTEST.CPP (8/8 PASS)</span>
             </div>
-            <pre class="code-pre"><code><span class="hl-keyword">template</span>&lt;<span class="hl-keyword">typename</span> T&gt;
-<span class="hl-keyword">class</span> <span class="hl-type">ComponentColumn</span> : <span class="hl-keyword">public</span> <span class="hl-type">IComponentColumn</span> {
-<span class="hl-keyword">public</span>:
-    <span class="hl-type">std::vector&lt;T&gt;</span> data;
-
-    <span class="hl-type">void</span> <span class="hl-type">swap_pop</span>(<span class="hl-type">std::size_t</span> row) <span class="hl-keyword">override</span> {
-        <span class="hl-type">assert</span>(row &lt; data.size());
-        <span class="hl-keyword">if</span> (row + 1 &lt; data.size()) {
-            data[row] = <span class="hl-type">std::move</span>(data.back());
+            <pre class="code-pre"><code><span class="hl-keyword">template</span>&lt;<span class="hl-keyword">typename</span>... Comps, <span class="hl-keyword">typename</span> Func&gt;
+<span class="hl-type">void</span> <span class="hl-type">Each</span>(Func&amp;&amp; func) {
+    <span class="hl-type">ComponentMask</span> query_mask = (GetComponentMask&lt;Comps&gt;() | ...);
+    <span class="hl-keyword">for</span> (<span class="hl-keyword">auto</span>&amp; [mask, arch] : archetypeMap) {
+        <span class="hl-keyword">if</span> ((mask &amp; query_mask) == query_mask) {
+            <span class="hl-keyword">auto</span> cols = std::make_tuple(arch-&gt;<span class="hl-keyword">template</span> get_column&lt;Comps&gt;()...);
+            <span class="hl-keyword">const</span> <span class="hl-type">usize</span> count = arch-&gt;size();
+            <span class="hl-keyword">for</span> (<span class="hl-type">usize</span> i = 0; i &lt; count; ++i) {
+                <span class="hl-keyword">if constexpr</span> (std::is_invocable_v&lt;Func, Entity, Comps&amp;...&gt;)
+                    func(arch-&gt;entities[i], (std::get&lt;ComponentColumn&lt;Comps&gt;*&gt;(cols)-&gt;data[i])...);
+                <span class="hl-keyword">else</span>
+                    func((std::get&lt;ComponentColumn&lt;Comps&gt;*&gt;(cols)-&gt;data[i])...);
+            }
         }
-        data.pop_back();
     }
-};</code></pre>
+}</code></pre>
           </div>
 
           <!-- LIMITATIONS BOX: DATA-ORIENTED ECS -->
@@ -1103,9 +1400,9 @@
               CRITICAL LIMITATIONS &amp; MECHANICAL CONSTRAINTS: ARCHETYPE ECS
             </h5>
             <ul>
-              <li><strong>Prototype Status (No Query Views Yet):</strong> The ECS implementation is an experimental storage engine. High-level entity querying iterators (e.g. <code>view&lt;A, B&gt;()</code>) and multithreaded system dispatchers are in progress; users currently access column vectors directly via <code>get_column&lt;T&gt;()</code>.</li>
-              <li><strong>Mandatory Column Registration:</strong> All component types must be registered upfront using <code>Archetype::register_column&lt;T&gt;()</code> before entities are instantiated. Adding new component columns to an archetype at runtime requires reallocation.</li>
-              <li><strong>Row Reordering on Deletion:</strong> <code>swap_pop(row)</code> swaps the target entity row with the trailing element in each column vector. This maintains $O(1)$ removal without memory holes, but reorders the trailing entity's row index, requiring external entity-to-row lookup synchronization.</li>
+              <li><strong>64-Component Type Ceiling:</strong> <code>ComponentMask</code> is a fixed 64-bit bitset (<code>u64</code>), enforcing <code>assert(type &lt; 64)</code> in <code>GetComponentType&lt;T&gt;()</code>. Projects exceeding 64 distinct component types require switching to dynamic bitsets.</li>
+              <li><strong>Structural Transition Cost:</strong> Adding or removing components currently iterates archetype column maps and uses virtual dispatch (<code>IComponentColumn::move_row_to</code> / <code>create_empty</code>) without cached archetype transition graph edges.</li>
+              <li><strong>No Performance Benchmark Harness Yet:</strong> While <code>tests/ecs_gtest.cpp</code> passes 8/8 functional and 10,000-entity stress tests, no throughput/latency benchmark exists under <code>benchmarks/</code> yet, so ECS remains marked <code>[EXPERIMENTAL]</code>.</li>
             </ul>
           </div>
 
@@ -1113,13 +1410,13 @@
 
       </section>
 
-      <!-- CHAPTER 05: CONCURRENCY & JOB SYSTEM -->
-      <section id="chapter-05" class="doc-chapter-section">
+      <!-- CHAPTER 06: CONCURRENCY & JOB SYSTEM -->
+      <section id="chapter-06" class="doc-chapter-section">
         
         <article class="panel">
           <div class="panel-header-strip">
             <div class="panel-title-group">
-              <span class="panel-number">05</span>
+              <span class="panel-number">06</span>
               <h2 class="panel-main-title">CONCURRENCY &amp; JOB SYSTEMS (EXPERIMENTAL)</h2>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -1171,7 +1468,7 @@
             </h5>
             <ul>
               <li><strong>Centralized Mutex Contention:</strong> All worker threads contend on a single <code>std::mutex</code> to pop tasks from the shared queue. While efficient for coarse workloads, dispatching hundreds of thousands of microscopic tasks will induce severe lock contention and tail latency spikes.</li>
-              <li><strong>No Work-Stealing Yet:</strong> The current pool lacks per-worker work-stealing deques (such as Chase-Lev). Work-stealing is active future work (see Chapter 08).</li>
+              <li><strong>No Work-Stealing Yet:</strong> The current pool lacks per-worker work-stealing deques (such as Chase-Lev). Work-stealing is active future work (see Chapter 09).</li>
               <li><strong>OS Thread Affinity Not Hardcoded:</strong> <code>ThreadPool.hpp</code> does not pin worker threads to physical CPU cores; thread scheduling and migration are handled by the host OS kernel scheduler.</li>
             </ul>
           </div>
@@ -1180,13 +1477,13 @@
 
       </section>
 
-      <!-- CHAPTER 06: VERIFIED HARDWARE BENCHMARKS -->
-      <section id="chapter-06" class="doc-chapter-section">
+      <!-- CHAPTER 07: VERIFIED HARDWARE BENCHMARKS -->
+      <section id="chapter-07" class="doc-chapter-section">
         
         <article class="panel">
           <div class="panel-header-strip">
             <div class="panel-title-group">
-              <span class="panel-number">06</span>
+              <span class="panel-number">07</span>
               <h2 class="panel-main-title">VERIFIED HARDWARE BENCHMARKS &amp; TELEMETRY</h2>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -1197,26 +1494,26 @@
           </div>
 
           <p style="margin-bottom: 16px;">
-            Verified performance numbers measured from the local benchmark suite in <code>benchmarks/</code>, compiled with <code>g++ -std=c++23 -O3 -march=native -DNDEBUG</code> on an x86-64 processor. Each test runs between 50,000 and 2,400,000 operations with checksum verification on every read to prevent compiler dead-code elimination.
+            Verified performance numbers measured directly from running <code>volt_benchmarks --all</code> on the repository suite under <code>benchmarks/</code>, compiled with <code>g++ -std=c++23 -O3 -march=native -DNDEBUG</code>. Each test runs between 15,000 and 2,400,000 operations with checksum accumulation on every read to prevent compiler dead-code elimination.
           </p>
 
           <!-- Methodology Box -->
           <div class="methodology-box">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: var(--border-hairline); padding-bottom: 6px; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
               <h4 style="margin: 0; font-family: var(--font-header);">VERIFIED BENCHMARK METHODOLOGY &amp; TEST ENVIRONMENT</h4>
-              <span class="badge-manga badge-stable">AUTHENTIC NUMBERS</span>
+              <span class="badge-manga badge-stable">AUTHENTIC NUMBERS (DEC 11 2026)</span>
             </div>
             <p style="font-size: 0.88rem; line-height: 1.5; margin-bottom: 8px;">
-              All benchmark metrics are drawn directly from <code>benchmarks/site/results.json</code>. Each test executes an authentic operational workload with full checksum accumulation, ensuring the compiler cannot dead-strip memory writes or reads.
+              All 23 active metrics come from a unified Dec 11, 2026 run of <code>benchmarks/main.cpp --all</code>. Only SPSC multi-threaded harnesses pin threads (Core 0 producer, Core 1 consumer via <code>SetThreadAffinityMask</code> in <code>SPSCBench.hpp</code>); allocator, container, and SlotMap harnesses execute single-threaded. <code>BuddyAllocator</code> remains excluded from verified tables because a block-splitting bug (<code>block - split_block</code>) yields mismatched checksums (<code>408157 != 499500</code>).
             </p>
             <div class="methodology-grid">
               <div class="methodology-item">
                 <div class="methodology-label">TEST HARDWARE CPU</div>
-                <div class="methodology-val">AMD Ryzen 9 / x86-64 (64B Cache Line)</div>
+                <div class="methodology-val">13th Gen Intel Core i7-13700HX (64B Line)</div>
               </div>
               <div class="methodology-item">
                 <div class="methodology-label">COMPILER &amp; FLAGS</div>
-                <div class="methodology-val">GCC 15.2: -std=c++23 -O3 -march=native -DNDEBUG</div>
+                <div class="methodology-val">GCC 15.2.0: -std=c++23 -O3 -march=native -DNDEBUG</div>
               </div>
               <div class="methodology-item">
                 <div class="methodology-label">TIMING MECHANISM</div>
@@ -1224,19 +1521,35 @@
               </div>
               <div class="methodology-item">
                 <div class="methodology-label">OPERATION VOLUME</div>
-                <div class="methodology-val">50,000 to 2,400,000 Ops / Test Target</div>
+                <div class="methodology-val">15,000 to 2,400,000 Ops / Test Target</div>
               </div>
             </div>
           </div>
 
+          <!-- SlotMap Optimization Delta Card (from SlotMap_Benchmarks.md & Dec 11 Run) -->
+          <div style="border: var(--border-medium); background: #fafafa; padding: 14px 18px; margin-bottom: 20px; box-shadow: var(--shadow-brutal-sm);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
+              <strong style="font-family: var(--font-header); font-size: 1.05rem;">SLOTMAP BITMAP EVOLUTION (BENCHMARKS/SLOTMAP_BENCHMARKS.MD -> COMMIT 7102DD6)</strong>
+              <span class="badge-manga badge-stable">UNORDERED_SET REMOVED</span>
+            </div>
+            <p style="font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5;">
+              Baseline <code>SlotMap</code> (<code>-O2</code>, <code>std::unordered_set&lt;usize&gt; aliveIDs</code>, single row): 100K Churn = <strong>26.19 ns/op</strong> (1.02x vs <code>unordered_map</code>), <code>try_get</code> = <strong>14.07 ns/op</strong> (1.01x).<br>
+              Updated <code>SlotMap</code> (<code>-O3</code>, <code>StaticBitMap&lt;1024&gt;</code> + pre-reserved 2D rows): 100K Churn = <strong>9.51 ns/op</strong> (<strong>3.44x</strong>), <code>try_get</code> = <strong>9.73 ns/op</strong> (<strong>1.81x</strong>), <code>alive_indices()</code> = <strong>2.09 ns/op</strong> (<strong>4.51x</strong>).
+            </p>
+          </div>
+
           <!-- Category Filter Controls -->
           <div class="filter-controls">
-            <button class="filter-btn active" data-filter="All">SHOW ALL (11)</button>
+            <button class="filter-btn active" data-filter="All">SHOW ALL (23)</button>
             <button class="filter-btn" data-filter="SPSC Queue">SPSC QUEUE</button>
             <button class="filter-btn" data-filter="Linear Allocator">LINEAR ALLOCATOR</button>
             <button class="filter-btn" data-filter="Pool Allocator">POOL ALLOCATOR</button>
             <button class="filter-btn" data-filter="SmallVector">SMALLVECTOR</button>
             <button class="filter-btn" data-filter="RingBuffer">RINGBUFFER</button>
+            <button class="filter-btn" data-filter="SlotMap (100K Churn)">SLOTMAP CHURN</button>
+            <button class="filter-btn" data-filter="SlotMap (100K Lookup)">SLOTMAP LOOKUP</button>
+            <button class="filter-btn" data-filter="SlotMap (100K Stable Create)">SLOTMAP CREATE</button>
+            <button class="filter-btn" data-filter="SlotMap (Occupancy Scan)">SLOTMAP SCAN</button>
           </div>
 
           <!-- Comprehensive Telemetry Table with Pre-Rendered Verified Data -->
@@ -1259,22 +1572,22 @@
                     <span class="benchmark-cell-name">volt::SPSCQueueStatic 2-thread pinned</span>
                     <span class="benchmark-cell-methodology">Producer Core 0, Consumer Core 1; lock-free acquire/release; full checksum</span>
                   </td>
-                  <td class="num">1.82 ns</td>
-                  <td class="num">2.14 ns</td>
-                  <td class="num">550.66 Mops/s</td>
-                  <td class="num">16.41 GiB/s</td>
-                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">42.9x</span></td>
+                  <td class="num">2.25 ns</td>
+                  <td class="num">2.64 ns</td>
+                  <td class="num">444.84 Mops/s</td>
+                  <td class="num">13.26 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">40.08x</span></td>
                   <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
                 </tr>
                 <tr>
                   <td>
-                    <span class="benchmark-cell-name">std::mutex + condition_variable (baseline)</span>
+                    <span class="benchmark-cell-name">Mutex Queue 2-thread pinned (baseline)</span>
                     <span class="benchmark-cell-methodology">Thread 0 produces, Thread 1 consumes with mutex lock/cv notify; full checksum</span>
                   </td>
-                  <td class="num">77.94 ns</td>
-                  <td class="num">91.36 ns</td>
-                  <td class="num">12.83 Mops/s</td>
-                  <td class="num">0.38 GiB/s</td>
+                  <td class="num">90.10 ns</td>
+                  <td class="num">102.27 ns</td>
+                  <td class="num">11.10 Mops/s</td>
+                  <td class="num">0.33 GiB/s</td>
                   <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
                   <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
                 </tr>
@@ -1283,11 +1596,11 @@
                     <span class="benchmark-cell-name">volt::LinearAllocator (alloc + write + reset)</span>
                     <span class="benchmark-cell-methodology">Volt bump allocator; dirty writes; reads checksum; O(1) pointer reset</span>
                   </td>
-                  <td class="num">3.28 ns</td>
-                  <td class="num">3.41 ns</td>
-                  <td class="num">304.88 Mops/s</td>
-                  <td class="num">18.17 GiB/s</td>
-                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">16.8x</span></td>
+                  <td class="num">3.44 ns</td>
+                  <td class="num">3.65 ns</td>
+                  <td class="num">290.70 Mops/s</td>
+                  <td class="num">17.33 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">18.03x</span></td>
                   <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
                 </tr>
                 <tr>
@@ -1295,10 +1608,10 @@
                     <span class="benchmark-cell-name">std::pmr::monotonic (baseline)</span>
                     <span class="benchmark-cell-methodology">Preallocated arena; bump-pointer; dirty writes; reads checksum; arena release()</span>
                   </td>
-                  <td class="num">4.54 ns</td>
-                  <td class="num">4.68 ns</td>
-                  <td class="num">220.26 Mops/s</td>
-                  <td class="num">13.13 GiB/s</td>
+                  <td class="num">4.10 ns</td>
+                  <td class="num">4.57 ns</td>
+                  <td class="num">243.90 Mops/s</td>
+                  <td class="num">14.54 GiB/s</td>
                   <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
                   <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
                 </tr>
@@ -1307,10 +1620,10 @@
                     <span class="benchmark-cell-name">malloc + write + free (baseline)</span>
                     <span class="benchmark-cell-methodology">Heap allocation; dirty writes each block; reads checksum; individual free()</span>
                   </td>
-                  <td class="num">55.14 ns</td>
-                  <td class="num">58.43 ns</td>
-                  <td class="num">18.14 Mops/s</td>
-                  <td class="num">1.08 GiB/s</td>
+                  <td class="num">62.02 ns</td>
+                  <td class="num">66.21 ns</td>
+                  <td class="num">16.12 Mops/s</td>
+                  <td class="num">0.96 GiB/s</td>
                   <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
                   <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
                 </tr>
@@ -1319,11 +1632,11 @@
                     <span class="benchmark-cell-name">volt::PoolAllocator with 50% churn</span>
                     <span class="benchmark-cell-methodology">10k pool allocs, free 50% alternating, realloc 5k into holes, verify checksum</span>
                   </td>
-                  <td class="num">5.73 ns</td>
-                  <td class="num">18.88 ns</td>
-                  <td class="num">174.42 Mops/s</td>
-                  <td class="num">7.80 GiB/s</td>
-                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">6.5x</span></td>
+                  <td class="num">6.33 ns</td>
+                  <td class="num">7.05 ns</td>
+                  <td class="num">157.89 Mops/s</td>
+                  <td class="num">7.06 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">6.45x</span></td>
                   <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
                 </tr>
                 <tr>
@@ -1331,10 +1644,10 @@
                     <span class="benchmark-cell-name">new / delete with 50% churn (baseline)</span>
                     <span class="benchmark-cell-methodology">10k heap allocs, free 50% alternating, realloc 5k into holes, verify checksum</span>
                   </td>
-                  <td class="num">37.47 ns</td>
-                  <td class="num">38.06 ns</td>
-                  <td class="num">26.69 Mops/s</td>
-                  <td class="num">1.19 GiB/s</td>
+                  <td class="num">40.87 ns</td>
+                  <td class="num">43.02 ns</td>
+                  <td class="num">24.47 Mops/s</td>
+                  <td class="num">1.09 GiB/s</td>
                   <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
                   <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
                 </tr>
@@ -1343,11 +1656,11 @@
                     <span class="benchmark-cell-name">volt::SmallVector&lt;int, 16&gt; (N=8 SBO)</span>
                     <span class="benchmark-cell-methodology">Zero heap allocations; 100% stack buffer; writes &amp; checksums items</span>
                   </td>
-                  <td class="num">0.56 ns</td>
-                  <td class="num">0.62 ns</td>
-                  <td class="num">1793.72 Mops/s</td>
-                  <td class="num">6.68 GiB/s</td>
-                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">24.8x</span></td>
+                  <td class="num">0.63 ns</td>
+                  <td class="num">0.64 ns</td>
+                  <td class="num">1600.00 Mops/s</td>
+                  <td class="num">5.96 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">23.09x</span></td>
                   <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
                 </tr>
                 <tr>
@@ -1355,34 +1668,178 @@
                     <span class="benchmark-cell-name">std::vector (N=8 small, baseline)</span>
                     <span class="benchmark-cell-methodology">Every instance allocates dynamic heap block; writes &amp; checksums items</span>
                   </td>
-                  <td class="num">13.85 ns</td>
-                  <td class="num">14.35 ns</td>
-                  <td class="num">72.23 Mops/s</td>
-                  <td class="num">0.27 GiB/s</td>
+                  <td class="num">14.43 ns</td>
+                  <td class="num">15.35 ns</td>
+                  <td class="num">69.29 Mops/s</td>
+                  <td class="num">0.26 GiB/s</td>
                   <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
                   <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
                 </tr>
                 <tr>
                   <td>
-                    <span class="benchmark-cell-name">volt::RingBuffer&lt;int, 2048&gt;</span>
-                    <span class="benchmark-cell-methodology">Volt contiguous circular array; push 500k items, pop in 100-item sliding window</span>
+                    <span class="benchmark-cell-name">volt::SmallVector&lt;int, 16&gt; (N=48 spill to heap)</span>
+                    <span class="benchmark-cell-methodology">Starts on stack, overflows past 16 items and reallocates to heap buffer</span>
                   </td>
-                  <td class="num">3.30 ns</td>
-                  <td class="num">3.40 ns</td>
-                  <td class="num">303.03 Mops/s</td>
-                  <td class="num">1.13 GiB/s</td>
-                  <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">0.96x</span></td>
+                  <td class="num">1.95 ns</td>
+                  <td class="num">2.04 ns</td>
+                  <td class="num">511.62 Mops/s</td>
+                  <td class="num">1.91 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">2.35x</span></td>
+                  <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">std::vector (N=48 growth, baseline)</span>
+                    <span class="benchmark-cell-methodology">Grows dynamically from 0 to 48 items via heap reallocations</span>
+                  </td>
+                  <td class="num">4.60 ns</td>
+                  <td class="num">4.82 ns</td>
+                  <td class="num">217.27 Mops/s</td>
+                  <td class="num">0.81 GiB/s</td>
+                  <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">volt::FastRingBuffer&lt;int, 2048&gt;</span>
+                    <span class="benchmark-cell-methodology">Volt power-of-2 bitmask ring buffer; monotonic sequence counters, no exceptions</span>
+                  </td>
+                  <td class="num">3.36 ns</td>
+                  <td class="num">3.56 ns</td>
+                  <td class="num">297.80 Mops/s</td>
+                  <td class="num">1.11 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">0.91x</span></td>
+                  <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">volt::RingBuffer&lt;int, 2048&gt;</span>
+                    <span class="benchmark-cell-methodology">Volt general circular array; push 500k items, pop in 100-item sliding window, checksum</span>
+                  </td>
+                  <td class="num">3.33 ns</td>
+                  <td class="num">3.39 ns</td>
+                  <td class="num">299.94 Mops/s</td>
+                  <td class="num">1.12 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">0.92x</span></td>
                   <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
                 </tr>
                 <tr>
                   <td>
                     <span class="benchmark-cell-name">std::deque push/pop (baseline)</span>
-                    <span class="benchmark-cell-methodology">std::deque chunked map; push 500k items, pop in 100-item sliding window</span>
+                    <span class="benchmark-cell-methodology">std::deque chunked map; push 500k items, pop in 100-item sliding window, checksum</span>
                   </td>
-                  <td class="num">3.15 ns</td>
-                  <td class="num">3.24 ns</td>
-                  <td class="num">317.06 Mops/s</td>
-                  <td class="num">1.18 GiB/s</td>
+                  <td class="num">3.07 ns</td>
+                  <td class="num">3.22 ns</td>
+                  <td class="num">325.52 Mops/s</td>
+                  <td class="num">1.21 GiB/s</td>
+                  <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">volt::SlotMap&lt;SlotBenchObject&gt; (fixed budget)</span>
+                    <span class="benchmark-cell-methodology">100k creates + 4 waves of 50k destroy/reuse/stale-probe/live-lookup; size() capped at 100k</span>
+                  </td>
+                  <td class="num">9.51 ns</td>
+                  <td class="num">12.16 ns</td>
+                  <td class="num">105.14 Mops/s</td>
+                  <td class="num">6.27 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">3.44x</span></td>
+                  <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">std::unordered_map monotonic IDs (baseline)</span>
+                    <span class="benchmark-cell-methodology">100k inserts + 4 waves of 50k erase/insert/stale-lookup/live-lookup; heap node allocs</span>
+                  </td>
+                  <td class="num">32.75 ns</td>
+                  <td class="num">34.06 ns</td>
+                  <td class="num">30.54 Mops/s</td>
+                  <td class="num">1.82 GiB/s</td>
+                  <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">volt::SlotMap::get (direct indexed)</span>
+                    <span class="benchmark-cell-methodology">1M random direct 2D array lookups over 100k live objects post-churn</span>
+                  </td>
+                  <td class="num">4.03 ns</td>
+                  <td class="num">4.18 ns</td>
+                  <td class="num">248.20 Mops/s</td>
+                  <td class="num">14.79 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">4.37x</span></td>
+                  <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">volt::SlotMap::try_get (checked)</span>
+                    <span class="benchmark-cell-methodology">1M random generational try_get lookups over 100k live objects post-churn</span>
+                  </td>
+                  <td class="num">9.73 ns</td>
+                  <td class="num">13.04 ns</td>
+                  <td class="num">102.74 Mops/s</td>
+                  <td class="num">6.12 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">1.81x</span></td>
+                  <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">std::unordered_map random lookup (baseline)</span>
+                    <span class="benchmark-cell-methodology">1M random lookups over 100k live objects after 50% churn</span>
+                  </td>
+                  <td class="num">17.59 ns</td>
+                  <td class="num">19.05 ns</td>
+                  <td class="num">56.85 Mops/s</td>
+                  <td class="num">3.39 GiB/s</td>
+                  <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">volt::SlotMap&lt;SlotBenchObject&gt; create 100k</span>
+                    <span class="benchmark-cell-methodology">Create 100k objects across rows; record handles &amp; touch payloads</span>
+                  </td>
+                  <td class="num">36.48 ns</td>
+                  <td class="num">41.89 ns</td>
+                  <td class="num">27.41 Mops/s</td>
+                  <td class="num">1.63 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">0.77x</span></td>
+                  <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">std::deque&lt;SlotBenchObject&gt; (baseline)</span>
+                    <span class="benchmark-cell-methodology">Push 100k objects across deque chunks; check initial vs final element addresses</span>
+                  </td>
+                  <td class="num">28.12 ns</td>
+                  <td class="num">29.14 ns</td>
+                  <td class="num">35.56 Mops/s</td>
+                  <td class="num">2.12 GiB/s</td>
+                  <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
+                  <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">volt::SlotMap::alive_indices() scan</span>
+                    <span class="benchmark-cell-methodology">20 passes scanning StaticBitMap occupancyMAP (50k live / 100k slots)</span>
+                  </td>
+                  <td class="num">2.09 ns</td>
+                  <td class="num">2.23 ns</td>
+                  <td class="num">477.78 Mops/s</td>
+                  <td class="num">28.48 GiB/s</td>
+                  <td><span class="badge-manga" style="background: var(--volt-yellow); color: var(--ink); font-weight: 800;">4.51x</span></td>
+                  <td><span class="badge-manga inverted" style="background: var(--ink); color: var(--paper);">VOLT IMPLEMENTATION</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <span class="benchmark-cell-name">std::unordered_map scan 50% (baseline)</span>
+                    <span class="benchmark-cell-methodology">20 full iterations over 50k surviving items post-50% erase</span>
+                  </td>
+                  <td class="num">9.43 ns</td>
+                  <td class="num">9.86 ns</td>
+                  <td class="num">106.03 Mops/s</td>
+                  <td class="num">6.32 GiB/s</td>
                   <td><span style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;">1.0x (ref)</span></td>
                   <td><span class="badge-manga" style="background: var(--paper); color: var(--ink);">BASELINE</span></td>
                 </tr>
@@ -1398,10 +1855,10 @@
             </div>
             <div class="terminal-body" id="repro-cmd-block">
               <span style="font-weight: 700; font-style: italic;"># 1. Compile benchmark suite with native optimizations</span>
-              <code class="terminal-cmd">g++ -std=c++23 -O3 -march=native -DNDEBUG -I./include benchmarks/main.cpp -lpthread -o volt_benchmarks</code>
+              <code class="terminal-cmd">g++ -std=c++23 -O3 -march=native -DNDEBUG -I./include -I./benchmarks benchmarks/main.cpp -lpthread -o volt_benchmarks</code>
               
-              <span style="font-weight: 700; font-style: italic;"># 2. Run benchmark harness (generates benchmarks/site/results.json)</span>
-              <code class="terminal-cmd">./volt_benchmarks</code>
+              <span style="font-weight: 700; font-style: italic;"># 2. Run all benchmarks (allocators, containers, SlotMap DB) or --db for SlotMap only</span>
+              <code class="terminal-cmd">./volt_benchmarks --all</code>
             </div>
           </div>
 
@@ -1409,13 +1866,13 @@
 
       </section>
 
-      <!-- CHAPTER 07: COMPLETE API REFERENCE -->
-      <section id="chapter-07" class="doc-chapter-section">
+      <!-- CHAPTER 08: COMPLETE API REFERENCE -->
+      <section id="chapter-08" class="doc-chapter-section">
         
         <article class="panel">
           <div class="panel-header-strip">
             <div class="panel-title-group">
-              <span class="panel-number">07</span>
+              <span class="panel-number">08</span>
               <h2 class="panel-main-title">COMPLETE API REFERENCE</h2>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -1426,12 +1883,12 @@
           </div>
 
           <p style="margin-bottom: 20px;">
-            Full interface specifications, template constraints, thread-safety models, and asymptotic complexity guarantees across the Volt library.
+            Interface specifications, template constraints, thread-safety models, and asymptotic complexity guarantees matching the current headers in <code>include/volt/</code>.
           </p>
 
           <!-- Interactive API Live Search Bar -->
           <div class="api-search-container">
-            <input type="text" id="api-search-input" class="api-search-input" placeholder="Quick Search API Methods (e.g. push, allocate, mark, swap_pop, submit, capacity)..." spellcheck="false">
+            <input type="text" id="api-search-input" class="api-search-input" placeholder="Quick Search API Methods (e.g. create, try_get, alive_indices, push, allocate, emplaceComponent, Each, submit)..." spellcheck="false">
           </div>
 
           <!-- Class Card 1: SPSCQueueStatic -->
@@ -1684,42 +2141,209 @@
 
             <div class="api-method-list">
               <div class="api-method-item">
-                <code class="api-method-sig">bool push(const T&amp; value)</code>
-                <p class="api-desc">Calculates target position with <code>tail_ &amp; (Cap - 1)</code> and constructs in-place.</p>
+                <code class="api-method-sig">bool push(const T&amp; value) / void push_overwrite(const T&amp; value)</code>
+                <p class="api-desc"><code>push()</code> returns <code>false</code> when full; <code>push_overwrite()</code> calls <code>pop()</code> on the oldest entry when full before inserting at <code>tail_ &amp; Mask</code>.</p>
               </div>
               <div class="api-method-item">
-                <code class="api-method-sig">void pop()</code>
-                <p class="api-desc">Destroys front element and increments <code>head_</code> monotonically.</p>
+                <code class="api-method-sig">bool pop() noexcept / bool pop(T&amp; out) noexcept</code>
+                <p class="api-desc">Destroys front element at <code>head_ &amp; Mask</code> and increments <code>head_</code> monotonically. Returns <code>false</code> if empty.</p>
               </div>
               <div class="api-method-item">
-                <code class="api-method-sig">[[nodiscard]] T&amp; front() noexcept</code>
-                <p class="api-desc">Direct reference to front element at <code>head_ &amp; Mask</code>.</p>
+                <code class="api-method-sig">[[nodiscard]] T&amp; front() noexcept / [[nodiscard]] T&amp; operator[](std::size_t index) noexcept</code>
+                <p class="api-desc">Direct reference to front or random-access logical slot at <code>(head_ + index) &amp; Mask</code>.</p>
               </div>
             </div>
           </div>
 
-          <!-- Class Card 6: Archetype & ECS -->
+          <!-- Class Card 6: SlotMap & handle -->
           <div class="api-class-card">
             <div class="api-class-header">
               <div>
-                <h3>volt::Archetype &amp; volt::ComponentColumn&lt;T&gt;</h3>
-                <span class="api-class-constraint">Column-oriented ECS storage (In Progress)</span>
+                <h3>volt::SlotMap&lt;typename ITEM&gt; &amp; volt::handle</h3>
+                <span class="api-class-constraint">1024-wide 2D chunked rows | StaticBitMap&lt;1024&gt; occupancy | FIFO freeIDs</span>
               </div>
               <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                <span class="badge-manga badge-experimental">[ EXPERIMENTAL ]</span>
-                <span class="badge-manga inverted">SoA LAYOUT</span>
-                <span class="badge-manga">SWAP-AND-POP O(1)</span>
+                <span class="badge-manga badge-stable">[ STABLE ]</span>
+                <span class="badge-manga inverted">GENERATIONAL SAFE</span>
+                <span class="badge-manga">14/14 UNIT TESTS</span>
               </div>
             </div>
 
             <div class="api-method-list">
               <div class="api-method-item">
-                <code class="api-method-sig">template&lt;typename T&gt; void register_column()</code>
-                <p class="api-desc">Allocates a contiguous <code>ComponentColumn&lt;T&gt;</code> for the archetype.</p>
+                <code class="api-method-sig">explicit SlotMap(usize capacity)</code>
+                <div class="api-meta-pills">
+                  <span class="badge-manga">Row Capacity: 1024 slots/row</span>
+                  <span class="badge-manga inverted">Row 0 Reserved</span>
+                </div>
+                <p class="api-desc">Allocates <code>capacity</code> rows of 1,024 slots each across <code>K_V_STORE</code>, <code>genrations</code>, and <code>occupancyMAP</code> (<code>128 B</code> bitmap per row).</p>
+              </div>
+
+              <div class="api-method-item">
+                <code class="api-method-sig">template&lt;typename... Args&gt; handle create(Args&amp;&amp;... arguments)</code>
+                <div class="api-meta-pills">
+                  <span class="badge-manga">Complexity: O(1) amortized</span>
+                  <span class="badge-manga">FIFO Slot Reuse</span>
+                </div>
+                <p class="api-desc">Recycles the front index from <code>freeIDs</code> (skipping exhausted <code>INVALID</code> generations) and increments its generation tag, or appends at <code>counterU</code>. Returns <code>{INVALID, INVALID}</code> at max capacity.</p>
+              </div>
+
+              <div class="api-method-item">
+                <code class="api-method-sig">bool destroy(handle index)</code>
+                <div class="api-meta-pills">
+                  <span class="badge-manga">Complexity: O(1)</span>
+                  <span class="badge-manga inverted">Double-Destroy Safe</span>
+                </div>
+                <p class="api-desc">Verifies bounds, <code>occupancyMAP</code> bit, and generation match. Clears occupancy bit and pushes index to FIFO <code>freeIDs</code>. Rejects stale or already-destroyed handles with <code>false</code>.</p>
+              </div>
+
+              <div class="api-method-item">
+                <code class="api-method-sig">std::optional&lt;std::reference_wrapper&lt;ITEM&gt;&gt; try_get(handle index)</code>
+                <div class="api-meta-pills">
+                  <span class="badge-manga">Complexity: O(1)</span>
+                  <span class="badge-manga">Bitmap + Gen Checked</span>
+                </div>
+                <p class="api-desc">Returns reference wrapper if <code>index.index &lt; counterU</code>, bitmap bit is set, and generation matches; otherwise returns <code>std::nullopt</code>. Companion <code>try_get_copy(handle)</code> returns <code>std::optional&lt;ITEM&gt;</code>.</p>
+              </div>
+
+              <div class="api-method-item">
+                <code class="api-method-sig">ITEM&amp; get(handle index) / ITEM get_copy(usize index)</code>
+                <div class="api-meta-pills">
+                  <span class="badge-manga">Complexity: O(1)</span>
+                  <span class="badge-manga inverted">Unchecked Direct 2D Index</span>
+                </div>
+                <p class="api-desc">Direct lookup via <code>K_V_STORE[index / 1024][index &amp; 1023]</code> without generation or bitmap validation. Caller must ensure handle liveness.</p>
+              </div>
+
+              <div class="api-method-item">
+                <code class="api-method-sig">usize alive_count() / usize size() / auto alive_indices() const</code>
+                <div class="api-meta-pills">
+                  <span class="badge-manga">C++23 Views</span>
+                  <span class="badge-manga">Bitmap Popcount</span>
+                </div>
+                <p class="api-desc"><code>alive_count()</code> sums <code>StaticBitMap::get_alive_bits()</code> across rows; <code>size()</code> returns high-water slot watermark <code>counterU</code>; <code>alive_indices()</code> lazily yields active global indices via <code>std::views::join</code>.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Class Card 7: StaticBitMap -->
+          <div class="api-class-card">
+            <div class="api-class-header">
+              <div>
+                <h3>volt::StaticBitMap&lt;std::size_t cap&gt;</h3>
+                <span class="api-class-constraint">Fixed std::bitset&lt;cap&gt; occupancy map in EngineTypes.hpp</span>
+              </div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <span class="badge-manga badge-stable">[ STABLE ]</span>
+                <span class="badge-manga inverted">128B PER 1024 BITS</span>
+              </div>
+            </div>
+
+            <div class="api-method-list">
+              <div class="api-method-item">
+                <code class="api-method-sig">void set_index(std::size_t) / void reset_index(std::size_t) / bool get_bit(std::size_t) const</code>
+                <p class="api-desc">Sets, clears, or tests individual occupancy bits inside <code>std::bitset&lt;cap&gt;</code>.</p>
               </div>
               <div class="api-method-item">
-                <code class="api-method-sig">void swap_pop(std::size_t row) override</code>
-                <p class="api-desc">Swaps entity at row with the trailing element in $O(1)$ time, maintaining dense contiguous arrays.</p>
+                <code class="api-method-sig">std::size_t get_alive_bits() const / auto indices() const</code>
+                <p class="api-desc">Returns hardware popcount via <code>mask.count()</code> and a lazy C++23 filtered iota range over set bit indices.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Class Card 8: DynamicRingBuffer -->
+          <div class="api-class-card">
+            <div class="api-class-header">
+              <div>
+                <h3>volt::DynamicRingBuffer&lt;typename T&gt;</h3>
+                <span class="api-class-constraint">Runtime-sized circular queue with 2x growth on overflow</span>
+              </div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <span class="badge-manga badge-stable">[ STABLE ]</span>
+                <span class="badge-manga inverted">RAW ALIGNED STORAGE</span>
+              </div>
+            </div>
+
+            <div class="api-method-list">
+              <div class="api-method-item">
+                <code class="api-method-sig">explicit DynamicRingBuffer(std::size_t capacity = 8) / void push(const T&amp; value) / void pop()</code>
+                <p class="api-desc">Doubles backing storage cleanly on overflow using exception-safe element moves. Throws <code>std::invalid_argument</code> on 0 capacity and <code>std::out_of_range</code> when popping empty.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Class Card 9: SlabAllocator -->
+          <div class="api-class-card">
+            <div class="api-class-header">
+              <div>
+                <h3>volt::SlabAllocator&lt;typename T&gt;</h3>
+                <span class="api-class-constraint">Multi-slab allocator (64 slots/slab via std::uint64_t free_mask)</span>
+              </div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <span class="badge-manga badge-experimental">[ EXPERIMENTAL ]</span>
+                <span class="badge-manga inverted">COUNTR_ZERO BITSCAN</span>
+              </div>
+            </div>
+
+            <div class="api-method-list">
+              <div class="api-method-item">
+                <code class="api-method-sig">T* allocate() / void deallocate(T* ptr) / template&lt;Args...&gt; T* create(Args&amp;&amp;...) / void destroy(T*)</code>
+                <p class="api-desc">Appends 64-object aligned slabs dynamically and scans free slots with <code>std::countr_zero(slab.free_mask)</code>. Currently lacks unit tests &amp; benchmarks.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Class Card 10: Domain -->
+          <div class="api-class-card">
+            <div class="api-class-header">
+              <div>
+                <h3>volt::Domain</h3>
+                <span class="api-class-constraint">Heterogeneous SlotMap registry collection (volt/DB/Domain.hpp)</span>
+              </div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <span class="badge-manga badge-experimental">[ EXPERIMENTAL ]</span>
+                <span class="badge-manga inverted">EARLY DRAFT</span>
+              </div>
+            </div>
+
+            <div class="api-method-list">
+              <div class="api-method-item">
+                <code class="api-method-sig">template&lt;typename T&gt; usize add_ref_owning(SlotMap&lt;T&gt;&amp; mp) / bool remove(usize id)</code>
+                <p class="api-desc">Prototype ownership container assigning monotonic atomic IDs across registered slot maps. <code>add_copy</code> and <code>get_copy</code> remain unfinished stubs.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Class Card 11: Registry, Entity & Archetype -->
+          <div class="api-class-card">
+            <div class="api-class-header">
+              <div>
+                <h3>volt::Registry, volt::Entity &amp; volt::Archetype</h3>
+                <span class="api-class-constraint">64-bit ComponentMask ECS with generational handles &amp; Each&lt;&gt;()</span>
+              </div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <span class="badge-manga badge-experimental">[ EXPERIMENTAL ]</span>
+                <span class="badge-manga badge-stable">8/8 UNIT TESTS</span>
+                <span class="badge-manga inverted">SoA LAYOUT</span>
+              </div>
+            </div>
+
+            <div class="api-method-list">
+              <div class="api-method-item">
+                <code class="api-method-sig">Entity CreateEntity() / void DestroyEntity(Entity) / bool IsAlive(Entity) const noexcept</code>
+                <p class="api-desc">Manages generational <code>Entity { u32 id; u32 generation; }</code> records. Liveness is inferred directly from <code>EntityRecord::archetype != nullptr</code>.</p>
+              </div>
+              <div class="api-method-item">
+                <code class="api-method-sig">template&lt;typename T, typename... Args&gt; T&amp; emplaceComponent(Entity, Args&amp;&amp;...) / void removeComponent&lt;T&gt;(Entity)</code>
+                <p class="api-desc">Migrates entity component columns across matching <code>ComponentMask</code> archetypes via <code>move_row_to</code> and compacts old columns with <code>swap_pop</code>.</p>
+              </div>
+              <div class="api-method-item">
+                <code class="api-method-sig">template&lt;typename... Comps, typename Func&gt; void Each(Func&amp;&amp; func)</code>
+                <p class="api-desc">Queries all archetypes containing <code>(GetComponentMask&lt;Comps&gt;() | ...)</code> and invokes <code>func(Entity, Comps&amp;...)</code> or <code>func(Comps&amp;...)</code> linearly across contiguous column data.</p>
+              </div>
+              <div class="api-method-item">
+                <code class="api-method-sig">template&lt;typename T&gt; void Archetype::register_column() / void ComponentColumn::swap_pop(usize row)</code>
+                <p class="api-desc">Low-level column allocation and $O(1)$ trailing-row swap removal primitives inside <code>volt::Archetype</code>.</p>
               </div>
             </div>
           </div>
@@ -1800,11 +2424,11 @@
             <div class="api-method-list">
               <div class="api-method-item">
                 <code class="api-method-sig">void push(const T&amp; value)</code>
-                <p class="api-desc">Pushes element into circular buffer. Overwrites oldest item if buffer is full, maintaining fixed sliding window.</p>
+                <p class="api-desc">Pushes element into circular buffer. Throws <code>std::overflow_error</code> when full (<code>dynamic_extent</code> specialization also exists for runtime capacities).</p>
               </div>
               <div class="api-method-item">
-                <code class="api-method-sig">bool pop(T&amp; out) noexcept</code>
-                <p class="api-desc">Pops oldest element from head of circular array. Returns false if empty.</p>
+                <code class="api-method-sig">void pop()</code>
+                <p class="api-desc">Removes oldest element at <code>head_</code>; throws <code>std::out_of_range</code> when empty. Inspect elements first via <code>front()</code> / <code>back()</code>.</p>
               </div>
               <div class="api-method-item">
                 <code class="api-method-sig">bool empty() const noexcept / bool full() const noexcept</code>
@@ -1817,25 +2441,56 @@
 
       </section>
 
-      <!-- CHAPTER 08: ROADMAP & PLANNED FUTURE WORK -->
-      <section id="chapter-08" class="doc-chapter-section">
+      <!-- CHAPTER 09: DEVLOG, ROADMAP & NON-GOALS -->
+      <section id="chapter-09" class="doc-chapter-section">
         
         <article class="panel">
           <div class="panel-header-strip">
             <div class="panel-title-group">
-              <span class="panel-number">08</span>
-              <h2 class="panel-main-title">ROADMAP &amp; NON-GOALS</h2>
+              <span class="panel-number">09</span>
+              <h2 class="panel-main-title">DEVLOG, ROADMAP &amp; NON-GOALS</h2>
             </div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <span class="badge-manga inverted">GROUNDED ROADMAP</span>
+              <span class="badge-manga inverted">DEC 2026 DEVLOGS</span>
               <span class="badge-manga">3 CONCRETE TARGETS</span>
               <span class="badge-manga">SCOPED BOUNDARIES</span>
             </div>
           </div>
 
-          <p style="margin-bottom: 16px;">
-            Volt is a focused systems runtime built to solve concrete game-engine and low-latency systems bottlenecks. Rather than speculative feature inflation, the roadmap is restricted to <strong>three active development targets</strong> that directly improve existing primitives.
+          <p style="margin-bottom: 14px;">
+            Recorded engineering notes from <code>DEVLOG/</code> alongside Volt's three immediate development targets and explicit non-goals.
           </p>
+
+          <!-- Recent Devlogs -->
+          <div class="devlog-grid">
+            <div class="devlog-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span class="badge-manga inverted">DEVLOG // 10 DEC 2026</span>
+                <span class="badge-manga badge-stable">257 MIN</span>
+              </div>
+              <h4>CAN AN OLD ID REACH A NEW OBJECT? (SLOTMAP.HPP)</h4>
+              <p style="font-size: 0.88rem; line-height: 1.5;">
+                Designed external 1D flat indexing backed by chunked 2D arrays, added generational handle tags (<code>handle { index, gen }</code>), and implemented bounds/generation-checked <code>try_get()</code> lookup to block stale ID aliasing on slot reuse.
+              </p>
+              <ul>
+                <li>Commits: <code>9cfe3f6</code> -> <code>2409417</code> -> <code>bb55be4</code> -> <code>bf10e64</code></li>
+              </ul>
+            </div>
+
+            <div class="devlog-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span class="badge-manga inverted">DEVLOG // 11 DEC 2026</span>
+                <span class="badge-manga badge-stable">111 MIN</span>
+              </div>
+              <h4>STATICBITMAP &amp; FIFO SLOT REUSE BENCHMARKING</h4>
+              <p style="font-size: 0.88rem; line-height: 1.5;">
+                Replaced <code>std::unordered_set&lt;usize&gt;</code> alive tracking with <code>StaticBitMap&lt;1024&gt;</code> bitsets, switched free-slot tracking from a stack to a FIFO <code>DynamicRingBuffer&lt;usize&gt;</code>, and built the 14-test GTest suite + 100K stability benchmark.
+              </p>
+              <ul>
+                <li>Commits: <code>7102dd6</code> (SlotMapBench + unit tests) -> <code>04ed514</code></li>
+              </ul>
+            </div>
+          </div>
 
           <div class="roadmap-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
 
@@ -1848,60 +2503,60 @@
                 </div>
                 <h4>CHASE-LEV LOCK-FREE WORK-STEALING DEQUE</h4>
                 <p class="roadmap-hypo">
-                  <strong>OBJECTIVE:</strong> Replace <code>thread_pool</code>'s centralized <code>std::mutex</code> task queue with per-worker Chase-Lev deques.
+                  <strong>OBJECTIVE:</strong> Replace <code>thread_pool</code>'s centralized <code>std::mutex</code> task queue with per-worker Chase-Lev deques (Backlog Experiment 02).
                 </p>
                 <ul class="roadmap-tasks">
-                  <li>[x] Single-producer LIFO fastpath for owner worker thread</li>
-                  <li>[ ] Lock-free CAS FIFO steal path for remote idle workers</li>
-                  <li>[ ] Benchmark throughput under 100k micro-tasks vs mutex baseline</li>
+                  <li>[x] Baseline centralized thread_pool with wait() barrier</li>
+                  <li>[ ] Single-producer LIFO owner path + CAS FIFO steal path</li>
+                  <li>[ ] Benchmark throughput under 100k tiny jobs vs mutex baseline</li>
                 </ul>
               </div>
               <div style="border-top: var(--border-thin); padding-top: 8px; font-family: var(--font-mono); font-size: 0.72rem;">
-                BENEFIT: Eliminates thread contention on fine-grained task dispatch
+                BENEFIT: Eliminates mutex contention on fine-grained task dispatch
               </div>
             </div>
 
-            <!-- Item 2: Archetype Query Views -->
+            <!-- Item 2: ECS Archetype Graph & Benchmarks -->
             <div class="roadmap-card">
               <div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                   <span class="badge-manga inverted">TARGET // 02</span>
-                  <span class="badge-manga badge-experimental">DESIGN PHASE</span>
+                  <span class="badge-manga badge-experimental">IN PROGRESS</span>
                 </div>
-                <h4>ARCHETYPE ECS QUERY VIEWS (Registry::view&lt;T, U&gt;)</h4>
+                <h4>ECS ARCHETYPE GRAPH EDGES &amp; BENCHMARKS</h4>
                 <p class="roadmap-hypo">
-                  <strong>OBJECTIVE:</strong> Add multi-component join iterators that yield contiguous spans over matching archetype columns.
+                  <strong>OBJECTIVE:</strong> Eliminate structural transition overhead in <code>Registry::emplaceComponent</code> / <code>removeComponent</code> and benchmark <code>Each&lt;&gt;</code> iteration.
                 </p>
                 <ul class="roadmap-tasks">
-                  <li>[ ] Archetype graph transitions when adding/removing components</li>
-                  <li>[ ] Zero-allocation view iterator matching component bitmasks</li>
-                  <li>[ ] Cache miss profiling during 100,000 entity transform/velocity updates</li>
+                  <li>[x] Generational Registry, EntityRecord pointer liveness &amp; Each&lt;Comps...&gt;</li>
+                  <li>[ ] Cache add/remove edge pointers between adjacent archetypes</li>
+                  <li>[ ] Add dedicated ECS throughput benchmark under benchmarks/</li>
                 </ul>
               </div>
               <div style="border-top: var(--border-thin); padding-top: 8px; font-family: var(--font-mono); font-size: 0.72rem;">
-                BENEFIT: Ergonomic, contiguous SoA multi-component systems iteration
+                BENEFIT: O(1) structural transitions without column map scans
               </div>
             </div>
 
-            <!-- Item 3: Thread-Safe Slab Allocator with Local Magazines -->
+            <!-- Item 3: SlotMap Cleanup & Domain / Buddy Stabilization -->
             <div class="roadmap-card">
               <div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                   <span class="badge-manga inverted">TARGET // 03</span>
-                  <span class="badge-manga">PLANNED</span>
+                  <span class="badge-manga badge-experimental">NEXT UP</span>
                 </div>
-                <h4>THREAD-SAFE SLAB ALLOCATOR WITH LOCAL MAGAZINES</h4>
+                <h4>SLOTMAP EAGER DESTRUCTION &amp; DOMAIN / BUDDY FIXES</h4>
                 <p class="roadmap-hypo">
-                  <strong>OBJECTIVE:</strong> Extend <code>PoolAllocator</code> with thread-local object magazines (Bonwick slab model) to avoid locks.
+                  <strong>OBJECTIVE:</strong> Fix deferred slot destruction in <code>SlotMap</code>, repair <code>BuddyAllocator::allocate</code> (line 78 assignment), and finish <code>Domain</code>.
                 </p>
                 <ul class="roadmap-tasks">
-                  <li>[ ] Thread-local magazine exchange on depletion/overflow</li>
-                  <li>[ ] Shared central slab depot backed by virtual memory pages</li>
-                  <li>[ ] Multi-threaded churn benchmark vs standard new/delete</li>
+                  <li>[x] StaticBitMap&lt;1024&gt; occupancy + 14/14 SlotMap unit tests</li>
+                  <li>[ ] Eager object teardown in SlotMap::destroy() + std::any-free Domain</li>
+                  <li>[ ] Resolve BuddyAllocator split assignment so checksums pass 100%</li>
                 </ul>
               </div>
               <div style="border-top: var(--border-thin); padding-top: 8px; font-family: var(--font-mono); font-size: 0.72rem;">
-                BENEFIT: Scalable fixed-size allocations across arbitrary thread counts
+                BENEFIT: Immediate RAII lifetimes &amp; verified multi-order allocator metrics
               </div>
             </div>
 

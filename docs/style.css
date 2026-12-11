@@ -209,10 +209,10 @@ h1, h2, h3, h4, .panel-title, .manga-heading {
 }
 
 .chapter-nav {
-  padding: 24px 16px;
+  padding: 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   flex: 1;
 }
 
@@ -220,7 +220,7 @@ h1, h2, h3, h4, .panel-title, .manga-heading {
   display: block;
   text-decoration: none;
   color: var(--ink);
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: var(--border-medium);
   background: var(--paper);
   box-shadow: var(--shadow-brutal-sm);
@@ -642,6 +642,32 @@ svg.manga-vector {
   padding: 12px 16px;
   border: var(--border-thin);
   white-space: nowrap;
+  vertical-align: top;
+}
+
+.benchmark-table td:first-child {
+  white-space: normal;
+  min-width: 240px;
+}
+
+.benchmark-cell-name {
+  display: block;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.benchmark-cell-methodology {
+  display: block;
+  font-size: 0.74rem;
+  color: #333333;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.benchmark-table td.num {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .benchmark-table tr:hover {
@@ -1452,4 +1478,88 @@ svg.manga-vector {
   font-size: 0.8rem;
   padding: 2px 6px;
   border: 1px solid var(--ink);
+}
+
+/* Verification Metrics Strip (SlotMap 100K & ECS GTest Audits) */
+.verification-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.verification-stat {
+  border: var(--border-medium);
+  background: var(--paper);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-brutal-sm);
+}
+
+.verification-stat.spot-pass {
+  border-left: 6px solid var(--volt-yellow);
+}
+
+.verification-stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #333333;
+  margin-bottom: 4px;
+}
+
+.verification-stat-val {
+  font-family: var(--font-header);
+  font-size: 1.35rem;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.verification-stat-sub {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #222222;
+  margin-top: 4px;
+}
+
+/* Engineering Devlog Timeline Cards */
+.devlog-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin: 20px 0 28px 0;
+}
+
+.devlog-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .devlog-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.devlog-card {
+  border: var(--border-medium);
+  border-left: 8px solid var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow-brutal-sm);
+  padding: 18px;
+}
+
+.devlog-card h4 {
+  font-family: var(--font-header);
+  font-size: 1.2rem;
+  margin: 6px 0 8px 0;
+  border-bottom: var(--border-hairline);
+  padding-bottom: 4px;
+}
+
+.devlog-card ul {
+  padding-left: 18px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  margin-top: 8px;
 }
