@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 510 155">
+  <title>Volt Docs</title>
+  <defs>
+    <!-- Slanted block lettering with a short black extrusion. -->
+    <g id="volt" fill-rule="evenodd" transform="translate(14 28) rotate(-3) skewX(-13)">
+      <path d="M0 -6 44 -4 57 65 74 0 112 -2 79 108 39 114Z"/>
+      <path d="M119 0 177 -1 198 17 196 87 178 106 119 108 100 90 101 20ZM142 29 137 34 137 74 141 78 155 77 160 72 160 32 156 28Z"/>
+      <path d="M205 0 242 -2 242 73 287 72 278 104 202 106Z"/>
+      <path d="M249 -1 364 -7 354 27 320 28 316 105 279 105 284 30 249 31Z"/>
+    </g>
+    <g id="docs" fill-rule="evenodd" transform="translate(333 58) rotate(-6) skewX(-16)">
+      <path d="M0 0H29L40 12V48L28 61H0ZM16 14V47H21L24 44V17L21 14Z"/>
+      <path d="M53 0H77L86 9V52L76 61H52L43 52V10ZM61 14L59 17V44L62 47H68L70 44V17L68 14Z"/>
+      <path d="M99 0H122L131 10V23L115 24V17L112 14H108L105 17V44L108 47H113L115 44V37L131 36V52L121 61H98L89 52V10Z"/>
+      <path d="M144 0H167L176 9V20H160V16L158 13H152L150 15V20L176 34V52L166 61H143L134 52V41H150V45L152 48H158L160 46V41L134 27V10Z"/>
+    </g>
+    <g id="outline" stroke-linejoin="miter" stroke-miterlimit="2.6">
+      <use xlink:href="#volt"/>
+      <use xlink:href="#docs"/>
+    </g>
+    <pattern id="grit" width="3" height="3" patternUnits="userSpaceOnUse"><circle fill="#050505" r=".78" cx="1" cy="1"/></pattern>
+    <clipPath id="wear"><path d="M4 144 346 70 332 155H4Z"/></clipPath>
+  </defs>
+  <g fill="#090909" stroke="#090909">
+    <use xlink:href="#outline" stroke="#fff" stroke-width="20" y="5"/>
+    <use xlink:href="#outline" stroke-width="12" y="7"/>
+    <path d="m3 105 46 -10 -6 7zm84 27 199 -20 -23 12zm113 -5 297 -21 -106 14zm132 2 112 -9 -47 9zM303 34 510 13 466 25z"/>
+    <use xlink:href="#outline" stroke-width="10"/>
+  </g>
+  <use xlink:href="#volt" fill="#ffdc00"/>
+  <use xlink:href="#volt" fill="url(#grit)" clip-path="url(#wear)" opacity=".54"/>
+  <path fill="#fff" d="m20 25 32 -1 -28 4 3 17zm107 22 11 -16 46 -4 -44 1zm98 -26 28 -4 -26 9 -11 32zm41 -5 91 -9 -12 5 -78 7z"/>
+  <path fill="#090909" d="M22 67 52 57 29 67 44 65 27 71zM79 89l30 -10 -7 5zm77 22 30 -17 -13 14zm66 -28 28 -11 -22 12zM293 63l25 -12 -15 11z"/>
+  <use xlink:href="#docs" fill="white"/>
+</svg>

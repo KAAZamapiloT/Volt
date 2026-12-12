@@ -1,9 +1,9 @@
 {
   "name": "volt-docs",
   "version": "1.0.0",
-  "description": "High-resolution 1-bit monochrome technical documentation website for VOLT C++23 systems library",
+  "description": "Guides, API reference and benchmark results for the Volt C++23 systems library",
   "scripts": {
-    "build": "node -e \"console.log('VOLT documentation build verified.')\"",
+    "build": "node --check docs/app.js && node scripts/check-docs.mjs",
     "start": "npx serve docs",
     "deploy": "npx vercel --prod"
   },
@@ -12,7 +12,7 @@
     "systems-programming",
     "documentation",
     "spsc-queue",
-    "lock-free",
+    "slotmap",
     "allocators",
     "low-latency"
   ],
