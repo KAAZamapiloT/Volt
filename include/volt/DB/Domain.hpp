@@ -1,11 +1,11 @@
 #include"SlotMap.hpp"
 #include<atomic>
-#include<stack>
+
 #include"volt/types/EngineTypes.hpp"
 #include<any>
 #include<memory>
 /// <summary>
-/// collection of slot map 
+/// collection of slot map
 /// </summary>
 namespace volt {
 
@@ -52,10 +52,10 @@ namespace volt {
 
 			return SlotMap<T>(*_I_S_Storage[ID].get());
 		}
-		
+
 	private:
 		std::unordered_map<usize, std::unique_ptr<SlotMap<std::any>> > _I_S_Storage;
-	
+
 		std::atomic<usize> counter{ 0 };
 
 		std::vector<usize> FreeID;

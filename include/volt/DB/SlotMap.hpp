@@ -1,41 +1,39 @@
 
 #pragma once
 #include<vector>
-#include<unordered_map>
-#include<unordered_set>
 #include<volt/types/EngineTypes.hpp>
-#include<iterator>
+
 #include<ranges>
 #include <functional>
 #include<optional>
 
 #include "volt/Containers/DynamicRingBuffer.hpp"
 /// <summary>
-///  SlotMap is a field where you store entities of same kind 
+///  SlotMap is a field where you store entities of same kind
 /// </summary>
 namespace volt {
 
 
 	constexpr usize INVALID = UINT64_MAX;
 
-	
+
 	/// <summary>
-	/// so id are 2 d 
+	/// so id are 2 d
 	/// </summary>
 	/// <typeparam name="ITEM"></typeparam>
-	/// 
-	/// 
+	///
+	///
 	struct handle {
 		usize index;
 		usize gen;
 	};
 	template<typename ITEM>
 	class SlotMap {
-		
+
 
 	public:
 
-		// allocate the cacpacity of first row beforehand 
+		// allocate the cacpacity of first row beforehand
 		SlotMap(usize capacity) {
 
 			LIMIT_Y = capacity;
@@ -46,7 +44,7 @@ namespace volt {
 			occupancyMAP.resize(capacity);
 		}
 
-		
+
 
 		std::optional<std::reference_wrapper<ITEM>> try_get(handle index) {
 
@@ -86,16 +84,16 @@ namespace volt {
 
 
 		ITEM& get(handle index) {
-			
+
 			usize idy = index.index / LIMIT_X;
 			usize idx = index.index & (LIMIT_X - 1);
 
-			
+
 			return K_V_STORE[idy][idx];
 		}
 		ITEM get_copy(usize index) {
 
-			
+
 			usize idy = index / LIMIT_X;
 			usize idx = index & (LIMIT_X - 1);
 			return K_V_STORE[idy][idx];
@@ -120,20 +118,19 @@ namespace volt {
 					 freeIDs.pop();
 					 idy = index / LIMIT_X;
 					 idx = index & (LIMIT_X - 1);
-					 
+
 				 }
 				K_V_STORE[idy][idx] = ITEM(std::forward<Args>(arguments)...);
 				genrations[idy][idx]++;
-				//aliveIDs.insert(index);
 				occupancyMAP[idy].set_index(idx);
 				return { index,genrations[idy][idx] };
 
 			}
 
 
-			
+
 			// fresh loop doesnt need error handling of generations
-			
+
 
 			auto ind = counterU;
 			idy = counterU / LIMIT_X;
@@ -145,7 +142,7 @@ namespace volt {
 				return { INVALID,INVALID };
 			}
 
-			
+
 			occupancyMAP[idy].set_index(idx);
 			if (priously_used_row != idy) {
 				K_V_STORE[idy].reserve(LIMIT_X);
@@ -161,7 +158,7 @@ namespace volt {
 		}
 
 		bool destroy(handle index ) {
-		
+
 			if (index.index >= counterU) {
 				return false;
 			}
@@ -171,10 +168,10 @@ namespace volt {
 			if (!isAlive||genrations[idy][idx] != index.gen) {
 				return false;
 			}
-	
+
 			occupancyMAP[idy].reset_index(idx);
 			freeIDs.push(index.index);
-			
+
 			return true;
 		}
 
@@ -189,7 +186,7 @@ namespace volt {
 		usize size() {
 			return counterU;
 		}
-		
+
 
 
 		auto  items(){
@@ -221,7 +218,7 @@ namespace volt {
 		usize counterU{0};
 
 		std::vector<StaticBitMap<LIMIT_X>> occupancyMAP;
-	
+
 
 		DynamicRingBuffer<usize> freeIDs;
 	};
