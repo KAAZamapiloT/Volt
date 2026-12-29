@@ -1,12 +1,11 @@
 
 #pragma once
+#include <new>
 #include<vector>
 #include<volt/types/EngineTypes.hpp>
-
 #include<ranges>
 #include <functional>
 #include<optional>
-
 #include "volt/Containers/DynamicRingBuffer.hpp"
 /// <summary>
 ///  SlotMap is a field where you store entities of same kind
@@ -28,7 +27,7 @@ namespace volt {
 		usize gen;
 	};
 	template<typename ITEM>
-	class SlotMap {
+	class alignas(std::hardware_destructive_interference_size) SlotMap {
 
 
 	public:
@@ -218,8 +217,6 @@ namespace volt {
 		usize counterU{0};
 
 		std::vector<StaticBitMap<LIMIT_X>> occupancyMAP;
-
-
 		DynamicRingBuffer<usize> freeIDs;
 	};
 }

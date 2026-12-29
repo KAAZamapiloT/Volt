@@ -1,65 +1,29 @@
-#include"SlotMap.hpp"
-#include<atomic>
-
-#include"volt/types/EngineTypes.hpp"
-#include<any>
-#include<memory>
+#pragma  once
+#include "volt/DB/SlotMap.hpp"
+#include "tuple"
+#include "type_traits"
 /// <summary>
 /// collection of slot map
 /// </summary>
+
 namespace volt {
 
-
+    template<class...Ts>
 	class Domain {
-	public:
-		Domain() {
+    public:
+        explicit Domain(SlotMap<Ts>&...maps):maps_(maps...){};
 
-		}
-		template<typename T>
-		usize add_ref_owning(SlotMap<T>& mp) {
-			usize ID;
-
-			if (!FreeID.empty()) {
-				ID = FreeID.back();
-				FreeID.pop_back();
-			}
-			else {
-				counter++;
-				ID = counter;
-			}
-			_I_S_Storage[ID] = std::move(mp);
-
-			return ID;
-		}
-		template<typename T>
-		usize add_copy(SlotMap<T> mp) {
-			usize ID;
-			_I_S_Storage[ID] = mp;
-		}
-
-		bool remove(usize id) {
-			_I_S_Storage.erase(id);
-
-			return true;
-		}
-		template<typename T>
-		SlotMap<T>& get_ref(usize ID) {
-
-			return _I_S_Storage[ID].get();
-		}
-		template<typename T>
-		SlotMap<T> get_copy(usize ID) {
-
-			return SlotMap<T>(*_I_S_Storage[ID].get());
-		}
-
-	private:
-		std::unordered_map<usize, std::unique_ptr<SlotMap<std::any>> > _I_S_Storage;
-
-		std::atomic<usize> counter{ 0 };
-
-		std::vector<usize> FreeID;
-
+        template<class Fn> void each(Fn&&fn){
+            std::apply([&](auto&...m){
+               (run(m,fn),...);
+            },maps_);
+        }
+    private:
+    std::tuple<SlotMap<Ts>&...> maps_;
+    template<class T,class Fn> static void run(SlotMap<T>&m,Fn&fn){
+        if constexpr(std::is_invocable_v<Fn&,T&>)
+            for(usize i:m.alive_indices()) fn(m.get({i,0}));
+    }
 	};
 
 }

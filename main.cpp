@@ -1,62 +1,44 @@
+#undef NDEBUG   // keep asserts on
+#include "volt/DB/Domain.hpp"   // adjust to your path
+#include <cassert>
 #include <cstdio>
-#include <cstdlib>
-#include <memory>
-#include <volt/JobSystems/Task.hpp>
-#include <volt/JobSystems/ThreadPool.hpp>
 
-using volt::Task;
-using volt::thread_pool;
+using namespace volt;
 
-void enqueue(thread_pool& pool, Task& t);
+struct Player { float x, vx; };
+struct Bullet { float x, vx; };
+struct Wall   { float x; };
 
-// call only after t.release() returned true
-void push(thread_pool& pool, Task& t) {
-    pool.submit([&pool, &t] {
-        t.invoke(t);
-        for (std::uint32_t i = 0; i < t.successor_count; ++i)
-            enqueue(pool, *t.successors[i]);
-    });
-}
-
-void enqueue(thread_pool& pool, Task& t) {
-    if (t.release()) push(pool, t);
-}
-
-void check(bool ok, const char* msg) {
-    if (!ok) { std::fprintf(stderr, "FAIL: %s\n", msg); std::abort(); }
-}
-
-void test_sole() {
-    auto token = std::make_shared<int>(0);
-    Task t;
-    t.emplace([token] { *token = 42; });
-    check(t.release(), "not ready");
-    t.invoke(t);
-    check(*token == 42, "did not run");
-    check(token.use_count() == 1, "capture not destroyed");
-}
-
-void test_diamond(thread_pool& pool) {
-    for (int i = 0; i < 10000; ++i) {
-        int va = 0, vb = 0, vc = 0, vd = 0;
-        Task a, b, c, d;
-        a.emplace([&] { va = 1; });
-        b.emplace([&] { vb = va + 1; });
-        c.emplace([&] { vc = va + 2; });
-        d.emplace([&] { vd = vb + vc; });
-        a.precede(b); a.precede(c);
-        b.precede(d); c.precede(d);
-
-        enqueue(pool, d); enqueue(pool, c);  // reverse order on purpose
-        enqueue(pool, b); enqueue(pool, a);
-        pool.wait();
-        check(vd == 5, "wrong order");
-    }
-}
+template<class T>
+concept Movable = requires(T t) { t.x; t.vx; };
 
 int main() {
-    test_sole();
-    thread_pool pool(4);
-    test_diamond(pool);
-    std::puts("OK");
+    SlotMap<Player> players{1};   // 1 row = 1024 slots
+    SlotMap<Bullet> bullets{1};
+    SlotMap<Wall>   walls{1};
+    Domain world{players, bullets, walls};
+
+    handle p = players.create(0.f, 1.f);
+    handle b = bullets.create(0.f, 10.f);
+    handle w = walls.create(5.f);
+
+    world.each([](Movable auto& e) { e.x += e.vx; });
+
+    assert(players.get(p).x == 1.f);
+    assert(bullets.get(b).x == 10.f);
+    assert(walls.get(w).x == 5.f);        // walls are skipped
+
+    assert(bullets.destroy(b));
+    assert(!bullets.try_get(b));          // dead handle
+
+    int visited = 0;
+    world.each([&](Movable auto&) { ++visited; });
+    assert(visited == 1);                 // only the player
+
+    handle b2 = bullets.create(0.f, 2.f);
+    assert(b2.index == b.index);          // slot reused
+    assert(b2.gen != b.gen);
+    assert(!bullets.try_get(b));          // old handle still dead
+
+    std::puts("all passed");
 }
