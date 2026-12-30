@@ -20,13 +20,13 @@ namespace volt{
 	template<typename T>
 	class SlabAllocator {
         static constexpr std::size_t SlabCapacity = 64;
-        template<typename T>
+        template<typename K>
         struct Slab {
-            T* memory = nullptr;
+            K* memory = nullptr;
             std::uint64_t free_mask = ~std::uint64_t{ 0 };
         };
 	public:
-		
+
         SlabAllocator() = default;
 
         ~SlabAllocator() {
@@ -49,9 +49,9 @@ namespace volt{
         T* allocate() {
 
             for (auto& slab : slabs_) {
-                
+
                 if (slab.free_mask != 0) {
-                
+
                 const usize index = std::countr_zero(slab.free_mask);
 
                 slab.free_mask &=
@@ -79,7 +79,7 @@ namespace volt{
                 T* end = begin + SlabCapacity;
 
                 if (ptr >= begin && ptr < end) {
-                
+
                     const usize index = static_cast<usize>(ptr - begin);
 
                     assert(
@@ -89,7 +89,7 @@ namespace volt{
                     std::destroy_at(ptr);
                     slab.free_mask |= std::uint64_t{ 1 } << index;
                     return;
-                
+
                 }
             }
 
