@@ -12,7 +12,7 @@ namespace volt {
     template<typename T>
     ComponentType GetComponentType() {
         static const ComponentType type = NextComponentType++;
-        assert(type < 64 && "Volt minimal ECS supports up to 64 component types");
+        assert(type < MaxComponents && "Volt ECS exceeded MaxComponents");
         return type;
     }
 

@@ -34,7 +34,7 @@ namespace volt {
 				return reinterpret_cast<TypeID>(&unique);
 			}
 		};
-		
+
 		struct DataNode {
 			K KEY;
 			void* DATA;
@@ -620,4 +620,3 @@ namespace volt {
 	};
 
 }
-

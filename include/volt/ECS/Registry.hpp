@@ -14,17 +14,17 @@
 namespace volt {
 
 /// <summary>
-/// Acts as  Database mangagement system for entities 
+/// Acts as  Database mangagement system for entities
 /// records-> Array of entity records stores a entity
-/// Archtypes -> stores avalible archtypes 
+/// Archtypes -> stores avalible archtypes
 ///     archetypeMap -> stores a map of Componenet mask -> Archtype  gives which Archtypes contatins a particular component mask
 ///     free entity id -> not in use entity ID's
 /// </summary>
 class Registry {
 public:
     Registry() {
-        
-        get_or_create_archetype(0);
+
+        get_or_create_archetype({});
     }
 
     ~Registry() = default;
@@ -47,7 +47,7 @@ public:
         }
 
         Entity e{ id, records[id].generation };
-        Archetype* empty_arch = get_or_create_archetype(0);
+        Archetype* empty_arch = get_or_create_archetype({});
         records[id].archetype = empty_arch;
         records[id].row = static_cast<u32>(empty_arch->add_entity(e));
         return e;
@@ -61,7 +61,7 @@ public:
     }
 
 
-    // destorying a particular entity 
+    // destorying a particular entity
     void DestroyEntity(Entity entity) {
         if (!IsAlive(entity)) return;
 
@@ -79,7 +79,7 @@ public:
         freeEntityIDs.push_back(entity.id);
     }
 
-   
+
 	// Add a component of type T to a Alread Exsisting entity and returning a refrence to it it also takes arguments
     // for archtypes a new archtype will be created , enetity will be added to new artype and removed form old arhtype
     template<typename T, typename... Args>
@@ -97,7 +97,7 @@ public:
         ComponentMask new_mask = old_arch->mask | GetComponentMask<T>();
         Archetype* new_arch = get_or_create_archetype(new_mask);
 
-       
+
         for (const auto& [type, col_idx] : old_arch->type_to_column) {
             if (!new_arch->type_to_column.contains(type)) {
                 new_arch->type_to_column[type] = new_arch->columns.size();
@@ -106,7 +106,7 @@ public:
         }
         new_arch->register_column<T>();
 
-      
+
         for (const auto& [type, col_idx] : old_arch->type_to_column) {
             auto* old_col = old_arch->columns[col_idx].get();
             auto* new_col = new_arch->get_column_by_type(type);
@@ -131,7 +131,7 @@ public:
 
 
     /// <summary>
-    /// removing a compeonent from an entity 
+    /// removing a compeonent from an entity
     /// new archtype will add a updated enity and old arhtype will remove this entity
     /// </summary>
     /// <typeparam name="T"></typeparam>
@@ -170,8 +170,8 @@ public:
     void removeAllComponents(Entity entity) {
         if (!IsAlive(entity)) return;
         EntityRecord& rec = records[entity.id];
-        if (rec.archetype && rec.archetype->mask != 0) {
-            Archetype* empty_arch = get_or_create_archetype(0);
+        if (rec.archetype && rec.archetype->mask.any()) {
+            Archetype* empty_arch = get_or_create_archetype({});
 
             Entity swapped = rec.archetype->remove_entity(rec.row);
             if (swapped != NullEntity) {
@@ -204,13 +204,13 @@ public:
     [[nodiscard]] bool hasComponent(Entity entity) const noexcept {
         if (!IsAlive(entity)) return false;
         const EntityRecord& rec = records[entity.id];
-        return rec.archetype && (rec.archetype->mask & GetComponentMask<T>()) != 0;
+        return rec.archetype && rec.archetype->mask.test(GetComponentType<T>());
     }
 
-   
+
     // apply functions to each Comps -> compent mask
     template<typename... Comps, typename Func>
-    void Each(Func&& func) {
+    void Each(Func&& func)  {
         ComponentMask query_mask = (GetComponentMask<Comps>() | ...);
 
         for (auto& [mask, arch] : archetypeMap) {

@@ -5,7 +5,7 @@
 #include <functional>
 #include<bitset>
 #include <ranges>
-#include <iterator> 
+#include <iterator>
 
 namespace volt {
 	using u8 = std::uint8_t;
@@ -19,9 +19,11 @@ namespace volt {
 	using f32 = float;
 	using f64 = double;
 	using usize = std::size_t;
+
 	using EntityID = u32;
 	using ComponentType = u32;
-	using ComponentMask = u64;
+	inline constexpr usize MaxComponents = 512;
+	using ComponentMask = std::bitset<MaxComponents>;
 	using Marker = std::byte*;
 
 
@@ -58,6 +60,3 @@ namespace volt {
 
 	};
 }
-
-
-
