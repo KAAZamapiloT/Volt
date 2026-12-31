@@ -12,7 +12,6 @@ namespace volt {
 	class Domain {
     public:
         explicit Domain(SlotMap<Ts>&...maps):maps_(maps...){};
-
         template<class Fn> void each(Fn&&fn){
             std::apply([&](auto&...m){
                (run(m,fn),...);

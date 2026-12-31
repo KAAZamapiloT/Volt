@@ -59,4 +59,5 @@ namespace volt {
 		std::bitset<cap> mask;
 
 	};
+
 }
