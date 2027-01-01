@@ -5,7 +5,7 @@
 #include <ostream>
 
 namespace volt {
-    
+    using EntityID = u32;
     struct Entity {
         u32 id = 0;
         u32 generation = 0;

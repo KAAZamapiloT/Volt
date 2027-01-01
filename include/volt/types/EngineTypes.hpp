@@ -20,10 +20,6 @@ namespace volt {
 	using f64 = double;
 	using usize = std::size_t;
 
-	using EntityID = u32;
-	using ComponentType = u32;
-	inline constexpr usize MaxComponents = 512;
-	using ComponentMask = std::bitset<MaxComponents>;
 	using Marker = std::byte*;
 
 

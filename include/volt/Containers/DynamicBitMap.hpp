@@ -10,14 +10,14 @@ namespace  volt{
    	class DynamicBitMap{
 	public:
 
-	DynamicBitMap(usize bits = 4 ){
-       sets.assign(bits,std::bitset<64>{});
+	DynamicBitMap(usize buckets = 0 ){
+       sets.assign(buckets,std::bitset<64>{});
 	}
        void set(usize i){
        usize loc=i%64;
        usize bucket = i/64;
-         if(bucket>sets.size())[[unlikely]]{
-           resize();
+         if(bucket>=sets.size())[[unlikely]]{
+           sets.resize(bucket+1);
        }
        sets[bucket].set(loc);
        }
@@ -25,16 +25,18 @@ namespace  volt{
        void reset(usize i){
            usize loc=i%64;
            usize bucket = i/64;
-           if(bucket>sets.size())[[unlikely]]{
+           if(bucket>=sets.size())[[unlikely]]{
                return;
            }
+
            sets[bucket].reset(loc);
+           trim();
        }
 
-       bool test(usize i) {
+       bool test(usize i)const {
            usize loc=i%64;
            usize bucket = i/64;
-           if(bucket>sets.size())[[unlikely]]{
+           if(bucket>=sets.size())[[unlikely]]{
              return false;
            }
            return sets[bucket].test(loc);
@@ -48,7 +50,7 @@ namespace  volt{
            return ans;
        }
 
-      DynamicBitMap operator |(const DynamicBitMap&other){
+      DynamicBitMap operator |(const DynamicBitMap&other)const{
         usize max_size = std::max(sets.size(),other.sets.size());
 
         DynamicBitMap out(max_size);
@@ -66,36 +68,22 @@ namespace  volt{
         return out;
 
        }
-      DynamicBitMap  operator& (const DynamicBitMap&other){
+      DynamicBitMap  operator& (const DynamicBitMap&other)const{
           usize min_size = std::min(sets.size(),other.sets.size());
 
           DynamicBitMap out(min_size);
 
           for(usize i=0;i<min_size;++i){
-              if(i<sets.size()){
-                  out.sets[i]&=sets[i];
-              }
-              if(i<other.sets.size()){
-                  out.sets[i]&=other.sets[i];
-              }
+              out.sets[i] = sets[i] & other.sets[i];
           }
           out.trim();
 
           return out;
        }
        bool operator==(const DynamicBitMap& other) const = default;
-       void hash();
+
 	private:
 	std::vector<std::bitset<64>> sets;
-	void resize(){
-	usize current_size = sets.size();
-	std::vector<std::bitset<64>> new_vec(current_size*2,std::bitset<64>{});
-	for(usize i = 0;i<current_size;++i){
-	new_vec[i]=sets[i];
-	}
-	sets=new_vec;
-	}
-
 	void trim() noexcept{
 	while(!sets.empty()&&sets.back().none()){
 	sets.pop_back();

@@ -80,24 +80,26 @@ public:
     }
 
 
-	// Add a component of type T to a Alread Exsisting entity and returning a refrence to it it also takes arguments
-    // for archtypes a new archtype will be created , enetity will be added to new artype and removed form old arhtype
+    // Add component T to an existing entity (or overwrite it in place) and return a reference to it.
+    // Moves the entity into the archetype for (old_mask | T) when T is new.
     template<typename T, typename... Args>
     T& emplaceComponent(Entity entity, Args&&... args) {
         assert(IsAlive(entity) && "Cannot emplace component on dead entity");
         EntityRecord& rec = records[entity.id];
         Archetype* old_arch = rec.archetype;
 
+        // Already has T: overwrite in place without moving archetypes.
         if (hasComponent<T>(entity)) {
             auto* col = old_arch->get_column<T>();
             col->data[rec.row] = T(std::forward<Args>(args)...);
             return col->data[rec.row];
         }
 
+        // Find or create the target archetype with T added.
         ComponentMask new_mask = old_arch->mask | GetComponentMask<T>();
         Archetype* new_arch = get_or_create_archetype(new_mask);
 
-
+        // Ensure new_arch has columns for old_arch's components, plus T.
         for (const auto& [type, col_idx] : old_arch->type_to_column) {
             if (!new_arch->type_to_column.contains(type)) {
                 new_arch->type_to_column[type] = new_arch->columns.size();
@@ -106,17 +108,18 @@ public:
         }
         new_arch->register_column<T>();
 
+        // Construct T before moving old columns: args may reference old components, or T may throw.
+        auto* comp_col = new_arch->get_column<T>();
+        comp_col->data.emplace_back(std::forward<Args>(args)...);
 
+        // Move the entity's existing component values from old_arch to new_arch.
         for (const auto& [type, col_idx] : old_arch->type_to_column) {
             auto* old_col = old_arch->columns[col_idx].get();
             auto* new_col = new_arch->get_column_by_type(type);
             old_col->move_row_to(rec.row, new_col);
         }
 
-
-        auto* comp_col = new_arch->get_column<T>();
-        comp_col->data.emplace_back(std::forward<Args>(args)...);
-
+        // Swap-remove from old_arch and fix up the moved entity's row index.
         Entity swapped = old_arch->remove_entity(rec.row);
         if (swapped != NullEntity) {
             records[swapped.id].row = rec.row;
@@ -142,7 +145,8 @@ public:
 
         EntityRecord& rec = records[entity.id];
         Archetype* old_arch = rec.archetype;
-        ComponentMask new_mask = old_arch->mask & ~GetComponentMask<T>();
+        ComponentMask new_mask = old_arch->mask;
+        new_mask.reset(GetComponentType<T>());
         Archetype* new_arch = get_or_create_archetype(new_mask);
 
         ComponentType removed_type = GetComponentType<T>();
