@@ -6,6 +6,7 @@
 #include <Containers/SmallVectorBench.hpp>
 #include <Containers/RingBufferBench.hpp>
 #include <DB/SlotMapBench.hpp>
+#include <ECS/ECSBench.hpp>
 
 #include <iostream>
 #include <string>
@@ -14,6 +15,7 @@ int main(int argc, char* argv[]) {
     bool run_alloc = false;
     bool run_cont = false;
     bool run_db = true;
+    bool run_ecs = false;
     std::string json_path = "benchmarks/site/results.json";
 
     for (int i = 1; i < argc; ++i) {
@@ -22,18 +24,27 @@ int main(int argc, char* argv[]) {
             run_alloc = true;
             run_cont = false;
             run_db = false;
+            run_ecs = false;
         } else if (arg == "--containers") {
             run_alloc = false;
             run_cont = true;
             run_db = false;
+            run_ecs = false;
         } else if (arg == "--db" || arg == "--slotmap") {
             run_alloc = false;
             run_cont = false;
             run_db = true;
+            run_ecs = false;
+        } else if (arg == "--ecs") {
+            run_alloc = false;
+            run_cont = false;
+            run_db = false;
+            run_ecs = true;
         } else if (arg == "--all") {
             run_alloc = true;
             run_cont = true;
             run_db = true;
+            run_ecs = true;
         } else if (arg == "--no-json") {
             json_path.clear();
         } else if (arg == "--json" && i + 1 < argc) {
@@ -60,6 +71,11 @@ int main(int argc, char* argv[]) {
     if (run_db) {
         std::cout << "[Running DB / SlotMap Benchmarks...]\n";
         volt::bench::run_slotmap_benchmarks();
+    }
+
+    if (run_ecs) {
+        std::cout << "[Running ECS Benchmarks...]\n";
+        volt::bench::run_ecs_benchmarks();
     }
 
     // Print table report to stdout

@@ -49,7 +49,20 @@ namespace  volt{
            }
            return ans;
        }
+      bool contains(const DynamicBitMap&other) const noexcept{
+          if(other.sets.size()>sets.size()){
+              return false;
+          }
+          usize min_size=std::min(other.sets.size(),sets.size());
 
+
+          for(usize i=0;i<min_size;++i){
+              if ((sets[i] & other.sets[i]) != other.sets[i]) {
+                          return false;
+                      }
+          }
+          return true;
+      }
       DynamicBitMap operator |(const DynamicBitMap&other)const{
         usize max_size = std::max(sets.size(),other.sets.size());
 

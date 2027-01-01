@@ -3,6 +3,7 @@
 #include <utility>
 #include <memory>
 #include<assert.h>
+#include<stdexcept>
 namespace volt {
 
 /// <summary>
@@ -105,14 +106,14 @@ private:
     usize size_ = 0;
 
     void reallocate(usize caps) {
-      
+
         T* new_data = static_cast<T*>(
             ::operator new(
                 sizeof(T) * caps,
                 std::align_val_t(alignof(T))
                 )
             );
-       
+
         for(usize i = 0; i < size_; ++i) {
             std::construct_at(
                 new_data + i,
@@ -131,7 +132,7 @@ private:
         capacity_ = caps;
         data_ = new_data;
     }
-    
+
     T* inline_data() noexcept {
         return reinterpret_cast<T*>(inline_storage);
     }
@@ -141,7 +142,7 @@ private:
     bool using_inline_storage() const noexcept {
         return data_ == inline_data();
     }
-    
+
 };
 
 }

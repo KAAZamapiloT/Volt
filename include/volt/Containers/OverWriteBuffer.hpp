@@ -2,8 +2,6 @@
 
 #include<cassert>
 #include <cstddef>
-
-#include <iostream>
 #include <cmath>
 
 namespace volt {
@@ -20,7 +18,7 @@ namespace volt {
 
 	public:
 		OverWriteBuffer() {
-			assert(cap > 0);
+			assert(Cap > 0);
 
 			// power of two rounding
 
@@ -42,7 +40,7 @@ namespace volt {
 		}
 		void push_front(const Item& val) {
 			std::construct_at(ptr(head_), val);
-			
+
 		}
 
 		Item front() {
@@ -66,7 +64,7 @@ namespace volt {
 		std:::size_t size() {
 			return size_;
 		}
-		
+
 
 
 
@@ -76,8 +74,8 @@ namespace volt {
 		std::size_t tail_{0};
 		alignas(align_of(Item)) std::byte* storage_;
 
-		// need this because we have acces to indvidual bytes and we wnat to resturn object with index form starting bytes by also 
-		// keeping bytes boundries in mind 
+		// need this because we have acces to indvidual bytes and we wnat to resturn object with index form starting bytes by also
+		// keeping bytes boundries in mind
 		Item* ptr(std::size_t index) {
 			return std::launder(std::reinterpret_cast<Item>(storage_[head_ + size_of(item) * index]));
 		}

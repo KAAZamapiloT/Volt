@@ -12,10 +12,10 @@
 #include<array>
 
 namespace volt {
-	
+
 
 	/// <summary>
-	/// A simple buddy allocators allocates in power of 2 
+	/// A simple buddy allocators allocates in power of 2
 	/// </summary>
 	/// <typeparam name="T"></typeparam>
 
@@ -75,7 +75,7 @@ namespace volt {
 			return nullptr;
 		     }
 
-			block - split_block(block, order, target);
+			block = split_block(block, order, target);
 
 			const usize offset = static_cast<usize>(
 				reinterpret_cast<std::byte*>(block) - m_memory
@@ -90,7 +90,7 @@ namespace volt {
 				m_allocOrder[first + i] = AllocationInterior;
 
 			return block;
-			
+
 		}
 
 		void deallocate(void* ptr) noexcept {
@@ -185,7 +185,7 @@ namespace volt {
 
 			return block;
 		}
-	
+
 	private:
 
 		static constexpr usize MinBlockSize = 64;

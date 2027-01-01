@@ -30,9 +30,9 @@ static_assert(sizeof(SlotBenchObject) == 64, "Expected 64-byte benchmark object"
 
 constexpr std::size_t SLOTMAP_BUDGET = 100'000;
 constexpr std::size_t SLOTMAP_CHUNK_SIZE = 1024; // matches SlotMap::LIMIT_X
-// SlotMap(capacity) allocates `capacity` rows of LIMIT_X slots each.
+// SlotMap(max_items) derives row count as ceil(max_items / LIMIT_X).
 constexpr std::size_t SLOTMAP_ROW_CAPACITY =
-    (SLOTMAP_BUDGET + SLOTMAP_CHUNK_SIZE - 1) / SLOTMAP_CHUNK_SIZE + 2; // 100 rows = 102,400 slots
+    (SLOTMAP_BUDGET - 1) / SLOTMAP_CHUNK_SIZE + 1; // 98 rows for 100,000 items
 
 struct SlotMapPointerStabilityVerification {
     std::size_t target_objects = SLOTMAP_BUDGET;
@@ -47,7 +47,7 @@ struct SlotMapPointerStabilityVerification {
 inline SlotMapPointerStabilityVerification verify_slotmap_100k_pointer_stability() {
     constexpr std::size_t TARGET = SLOTMAP_BUDGET;
 
-    volt::SlotMap<SlotBenchObject> map(SLOTMAP_ROW_CAPACITY);
+    volt::SlotMap<SlotBenchObject> map(SLOTMAP_BUDGET);
 
     std::vector<volt::handle> handles;
     std::vector<const SlotBenchObject*> initial_addrs;
@@ -171,7 +171,7 @@ inline SlotMapBudgetVerification verify_slotmap_100k_budget_and_safety() {
     constexpr std::size_t CHURN_PER_WAVE = 50'000;
     constexpr std::size_t WAVES = 4;
 
-    volt::SlotMap<SlotBenchObject> map(SLOTMAP_ROW_CAPACITY);
+    volt::SlotMap<SlotBenchObject> map(SLOTMAP_BUDGET);
     std::vector<volt::handle> live;
     std::vector<std::uint64_t> expected_ids;
     live.reserve(BUDGET);
@@ -302,7 +302,6 @@ inline void print_slotmap_budget_report(const SlotMapBudgetVerification& r) {
 
 inline void run_slotmap_benchmarks() {
     constexpr std::size_t BUDGET = SLOTMAP_BUDGET;
-    constexpr std::size_t ROW_CAPACITY = SLOTMAP_ROW_CAPACITY;
     constexpr std::size_t CHURN_PER_WAVE = 50'000;
     constexpr std::size_t WAVES = 4;
 
@@ -390,7 +389,7 @@ inline void run_slotmap_benchmarks() {
         CHURN_TOTAL_OPS,
         sizeof(SlotBenchObject),
         [&]() -> std::uint64_t {
-            volt::SlotMap<SlotBenchObject> map(ROW_CAPACITY);
+            volt::SlotMap<SlotBenchObject> map(BUDGET);
 
             std::vector<volt::handle> live(BUDGET);
             std::vector<volt::handle> stale;
@@ -506,7 +505,7 @@ inline void run_slotmap_benchmarks() {
     // 2b. Contender A: volt::SlotMap::try_get (safe generational lookup)
     // 2c. Contender B: volt::SlotMap::get (unchecked direct 2D lookup)
     {
-        volt::SlotMap<SlotBenchObject> map(ROW_CAPACITY);
+        volt::SlotMap<SlotBenchObject> map(BUDGET);
         std::vector<volt::handle> handles(BUDGET);
         std::uint64_t next_id = 1;
 
@@ -606,7 +605,7 @@ inline void run_slotmap_benchmarks() {
             BUDGET,
             sizeof(SlotBenchObject),
             [&]() -> std::uint64_t {
-                volt::SlotMap<SlotBenchObject> map(ROW_CAPACITY);
+                volt::SlotMap<SlotBenchObject> map(BUDGET);
                 std::vector<volt::handle> handles;
                 handles.reserve(BUDGET);
 
@@ -674,7 +673,7 @@ inline void run_slotmap_benchmarks() {
 
         // 4b. Contender: volt::SlotMap::alive_indices() backed by StaticBitMap occupancyMAP
         {
-            volt::SlotMap<SlotBenchObject> map(ROW_CAPACITY);
+            volt::SlotMap<SlotBenchObject> map(BUDGET);
             std::vector<volt::handle> handles(BUDGET);
             for (std::size_t i = 0; i < BUDGET; ++i) {
                 SlotBenchObject obj{};

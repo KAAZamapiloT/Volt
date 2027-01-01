@@ -75,7 +75,7 @@ struct TrackedItem {
 // ============================================================================
 
 TEST(VoltSlotMapTest, InitialEmptyState) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
 
     EXPECT_EQ(map.alive_count(), static_cast<volt::usize>(0));
     EXPECT_EQ(map.size(), static_cast<volt::usize>(0));
@@ -97,7 +97,7 @@ TEST(VoltSlotMapTest, InitialEmptyState) {
 
 TEST(VoltSlotMapTest, CreateLookupAndMutate) {
     using volt::tests::slotmap_detail::Payload;
-    volt::SlotMap<Payload> map(2);
+    volt::SlotMap<Payload> map(2048);
 
     const volt::handle h0 = map.create(10, 1.5, "alpha");
     const volt::handle h1 = map.create(20, 2.5, "beta");
@@ -143,7 +143,7 @@ TEST(VoltSlotMapTest, CreateLookupAndMutate) {
 // ============================================================================
 
 TEST(VoltSlotMapTest, DestroyAndCounts) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
 
     const volt::handle h0 = map.create(100);
     const volt::handle h1 = map.create(200);
@@ -172,7 +172,7 @@ TEST(VoltSlotMapTest, DestroyAndCounts) {
 // ============================================================================
 
 TEST(VoltSlotMapTest, DoubleDestroyDoesNotDuplicateFreeSlot) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
 
     const volt::handle h0 = map.create(11);
     const volt::handle h1 = map.create(22);
@@ -199,7 +199,7 @@ TEST(VoltSlotMapTest, DoubleDestroyDoesNotDuplicateFreeSlot) {
 // ============================================================================
 
 TEST(VoltSlotMapTest, SlotReuseOrderAndGenerationIncrement) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
 
     const volt::handle h0 = map.create(1);
     const volt::handle h1 = map.create(2);
@@ -235,7 +235,7 @@ TEST(VoltSlotMapTest, SlotReuseOrderAndGenerationIncrement) {
 // ============================================================================
 
 TEST(VoltSlotMapTest, StaleHandleRejectedAfterReuse) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
 
     const volt::handle old_handle = map.create(111);
     EXPECT_TRUE(map.destroy(old_handle));
@@ -259,7 +259,7 @@ TEST(VoltSlotMapTest, StaleHandleRejectedAfterReuse) {
 }
 
 TEST(VoltSlotMapTest, WrongGenerationOnLiveSlotRejected) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
 
     const volt::handle live = map.create(42);
     const volt::handle wrong_gen_zero{live.index, 0};
@@ -283,7 +283,7 @@ TEST(VoltSlotMapTest, WrongGenerationOnLiveSlotRejected) {
 }
 
 TEST(VoltSlotMapTest, RepeatedSingleSlotChurnRejectsAllPriorGenerations) {
-    volt::SlotMap<int> map(1);
+    volt::SlotMap<int> map(1024);
     std::vector<volt::handle> stale_handles;
 
     volt::handle current = map.create(0);
@@ -314,7 +314,7 @@ TEST(VoltSlotMapTest, RepeatedSingleSlotChurnRejectsAllPriorGenerations) {
 // ============================================================================
 
 TEST(VoltSlotMapTest, FreeRingBufferGrowthAndReuse) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
     constexpr int COUNT = 64; // exceeds DynamicRingBuffer default capacity of 8
 
     std::vector<volt::handle> handles;
@@ -358,7 +358,7 @@ TEST(VoltSlotMapTest, ObjectLifetimeNoLeaksOnScopeExit) {
     TrackedItem::reset_counters();
 
     {
-        volt::SlotMap<TrackedItem> map(2);
+        volt::SlotMap<TrackedItem> map(2048);
         std::vector<volt::handle> handles;
         for (int i = 0; i < 10; ++i) {
             handles.push_back(map.create(i));
@@ -382,7 +382,7 @@ TEST(VoltSlotMapTest, ObjectLifetimeNoLeaksOnScopeExit) {
 }
 
 TEST(VoltSlotMapTest, ItemsViewAndAliveIndices) {
-    volt::SlotMap<int> map(2);
+    volt::SlotMap<int> map(2048);
 
     const auto h0 = map.create(10);
     const auto h1 = map.create(20);
@@ -466,8 +466,8 @@ TEST(VoltSlotMapTest, StaticBitMapWordBoundaries) {
 }
 
 TEST(VoltSlotMapTest, OccupancyMapAcrossMultipleRows) {
-    // 4 rows * 1024 slots/row = 4096 slots; 2500 items spans rows 0, 1, and 2
-    volt::SlotMap<int> map(4);
+    // 4096 items spans 4 rows of 1024 slots/row; 2500 items spans rows 0, 1, and 2
+    volt::SlotMap<int> map(4096);
     constexpr int TOTAL = 2500;
 
     std::vector<volt::handle> handles;
@@ -516,7 +516,7 @@ TEST(VoltSlotMapTest, OccupancyMapAcrossMultipleRows) {
 // ============================================================================
 
 TEST(VoltSlotMapTest, RandomizedDifferentialAgainstOracle) {
-    volt::SlotMap<int> map(16);
+    volt::SlotMap<int> map(16384);
 
     struct OracleEntry {
         volt::usize gen;
@@ -610,6 +610,46 @@ TEST(VoltSlotMapTest, RandomizedDifferentialAgainstOracle) {
         EXPECT_FALSE(map.try_get(stale).has_value());
         EXPECT_FALSE(map.destroy(stale));
     }
+}
+
+TEST(VoltSlotMapTest, BudgetEnforcedAndZeroCapacity) {
+    // 0-item budget must be safe and immediately reject creates.
+    volt::SlotMap<int> empty_map(0);
+    const auto h_empty = empty_map.create(123);
+    EXPECT_EQ(h_empty.index, volt::INVALID);
+    EXPECT_EQ(h_empty.gen, volt::INVALID);
+    EXPECT_EQ(empty_map.alive_count(), static_cast<volt::usize>(0));
+    EXPECT_EQ(empty_map.size(), static_cast<volt::usize>(0));
+    EXPECT_FALSE(empty_map.try_get({0, 1}).has_value());
+    EXPECT_FALSE(empty_map.destroy({0, 1}));
+
+    // Exact small budget (5 items inside a 1024-slot row).
+    volt::SlotMap<int> small(5);
+    std::vector<volt::handle> handles;
+    for (int i = 0; i < 5; ++i) {
+        const auto h = small.create(i * 10);
+        EXPECT_NE(h.index, volt::INVALID);
+        handles.push_back(h);
+    }
+    const auto over = small.create(999);
+    EXPECT_EQ(over.index, volt::INVALID);
+    EXPECT_EQ(over.gen, volt::INVALID);
+    EXPECT_EQ(small.size(), static_cast<volt::usize>(5));
+
+    // Destroying one frees a slot for reuse without exceeding budget.
+    EXPECT_TRUE(small.destroy(handles[2]));
+    const auto reused = small.create(777);
+    EXPECT_EQ(reused.index, handles[2].index);
+    EXPECT_EQ(small.size(), static_cast<volt::usize>(5));
+    EXPECT_EQ(small.alive_count(), static_cast<volt::usize>(5));
+    EXPECT_EQ(small.try_get(reused).value().get(), 777);
+
+    // Exact row boundary (1024 items).
+    volt::SlotMap<int> exact_row(1024);
+    for (int i = 0; i < 1024; ++i) {
+        EXPECT_NE(exact_row.create(i).index, volt::INVALID);
+    }
+    EXPECT_EQ(exact_row.create(1024).index, volt::INVALID);
 }
 
 namespace volt::tests {

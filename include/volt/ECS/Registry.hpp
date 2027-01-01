@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+#include <stdexcept>
 #include <volt/types/EngineTypes.hpp>
 #include <volt/ECS/Entity.hpp>
 #include <volt/ECS/Component.hpp>
@@ -13,6 +15,8 @@
 
 namespace volt {
 
+
+
 /// <summary>
 /// Acts as  Database mangagement system for entities
 /// records-> Array of entity records stores a entity
@@ -21,6 +25,14 @@ namespace volt {
 ///     free entity id -> not in use entity ID's
 /// </summary>
 class Registry {
+    struct Guard {
+        usize& d;
+        explicit Guard(usize& x) : d(x) { ++d; }
+        ~Guard() { --d; }
+        Guard(const Guard&) = delete;
+        Guard& operator=(const Guard&) = delete;
+    };
+
 public:
     Registry() {
 
@@ -37,6 +49,7 @@ public:
 
 	// Creates a new entity and returns it. The entity will be in the "empty" archetype (no components).
     Entity CreateEntity() {
+        assert(iterating_ == 0 && "Cannot modify ECS structure during Each()");
         u32 id = 0;
         if (!freeEntityIDs.empty()) {
             id = freeEntityIDs.back();
@@ -50,6 +63,7 @@ public:
         Archetype* empty_arch = get_or_create_archetype({});
         records[id].archetype = empty_arch;
         records[id].row = static_cast<u32>(empty_arch->add_entity(e));
+        ++alive_count;
         return e;
     }
 
@@ -63,6 +77,7 @@ public:
 
     // destorying a particular entity
     void DestroyEntity(Entity entity) {
+        assert(iterating_ == 0 && "Cannot modify ECS structure during Each()");
         if (!IsAlive(entity)) return;
 
         EntityRecord& rec = records[entity.id];
@@ -77,6 +92,7 @@ public:
         rec.archetype = nullptr;
         rec.row = 0;
         freeEntityIDs.push_back(entity.id);
+       --alive_count;
     }
 
 
@@ -84,7 +100,10 @@ public:
     // Moves the entity into the archetype for (old_mask | T) when T is new.
     template<typename T, typename... Args>
     T& emplaceComponent(Entity entity, Args&&... args) {
-        assert(IsAlive(entity) && "Cannot emplace component on dead entity");
+
+        if (!IsAlive(entity)) {
+            throw std::invalid_argument("Cannot emplace component on dead entity");
+        }
         EntityRecord& rec = records[entity.id];
         Archetype* old_arch = rec.archetype;
 
@@ -94,7 +113,7 @@ public:
             col->data[rec.row] = T(std::forward<Args>(args)...);
             return col->data[rec.row];
         }
-
+  assert(iterating_ == 0 && "Cannot modify ECS structure during Each()");
         // Find or create the target archetype with T added.
         ComponentMask new_mask = old_arch->mask | GetComponentMask<T>();
         Archetype* new_arch = get_or_create_archetype(new_mask);
@@ -141,6 +160,7 @@ public:
     /// <param name="entity"></param>
     template<typename T>
     void removeComponent(Entity entity) {
+        assert(iterating_ == 0 && "Cannot modify ECS structure during Each()");
         if (!IsAlive(entity) || !hasComponent<T>(entity)) return;
 
         EntityRecord& rec = records[entity.id];
@@ -172,6 +192,7 @@ public:
     }
 
     void removeAllComponents(Entity entity) {
+        assert(iterating_ == 0 && "Cannot modify ECS structure during Each()");
         if (!IsAlive(entity)) return;
         EntityRecord& rec = records[entity.id];
         if (rec.archetype && rec.archetype->mask.any()) {
@@ -200,6 +221,7 @@ public:
     [[nodiscard]] const T& getComponent(Entity entity) const {
         assert(IsAlive(entity) && "Cannot get component from dead entity");
         assert(hasComponent<T>(entity) && "Entity does not possess requested component");
+
         const EntityRecord& rec = records[entity.id];
         return rec.archetype->get_column<T>()->data[rec.row];
     }
@@ -215,10 +237,26 @@ public:
     // apply functions to each Comps -> compent mask
     template<typename... Comps, typename Func>
     void Each(Func&& func)  {
-        ComponentMask query_mask = (GetComponentMask<Comps>() | ...);
+        static const ComponentMask query_mask = (GetComponentMask<Comps>() | ...);
 
-        for (auto& [mask, arch] : archetypeMap) {
-            if ((mask & query_mask) == query_mask) {
+        auto it =queryCache_.find(query_mask);
+
+        if(it==queryCache_.end()){
+            std::vector<Archetype*> matched;
+
+            for(auto&[mask,arch]:archetypeMap){
+                if(mask.contains(query_mask)){
+                    matched.push_back(arch);
+                }
+            }
+            it=queryCache_.emplace(query_mask,std::move(matched)).first;
+        }
+
+        Guard guard{iterating_};
+        for (Archetype*arch:it->second) {
+
+            if(arch->empty()) continue;
+
                 auto cols = std::make_tuple(arch->get_column<Comps>()...);
                 const usize count = arch->size();
                 for (usize i = 0; i < count; ++i) {
@@ -228,17 +266,13 @@ public:
                         func((std::get<ComponentColumn<Comps>*>(cols)->data[i])...);
                     }
                 }
-            }
+
         }
     }
 
     // get no of alive entites
     [[nodiscard]] usize entity_count() const noexcept {
-        usize total = 0;
-        for (const auto& rec : records) {
-            if (rec.archetype != nullptr) ++total;
-        }
-        return total;
+        return alive_count;
     }
 
     // get total archypes currently exsisting
@@ -248,7 +282,7 @@ public:
     }
 
 private:
-    Archetype* get_or_create_archetype(ComponentMask mask) {
+    Archetype* get_or_create_archetype(const ComponentMask& mask) {
         auto it = archetypeMap.find(mask);
         if (it != archetypeMap.end()) return it->second;
 
@@ -256,13 +290,22 @@ private:
         Archetype* ptr = arch.get();
         archetypeMap[mask] = ptr;
         archetypes.push_back(std::move(arch));
+        for (auto& [qmask, matches] : queryCache_) {
+            if (ptr->mask.contains(qmask)) {
+                matches.push_back(ptr);
+            }
+        }
         return ptr;
     }
 
     std::vector<EntityRecord> records;
     std::vector<std::unique_ptr<Archetype>> archetypes;
     std::unordered_map<ComponentMask, Archetype*> archetypeMap;
+    std::unordered_map<ComponentMask,std::vector<Archetype*>> queryCache_;
     std::vector<u32> freeEntityIDs;
+    usize iterating_{0};
+    usize alive_count{0};
+
 };
 
 } // namespace volt

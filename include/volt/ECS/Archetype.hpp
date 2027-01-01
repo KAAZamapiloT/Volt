@@ -95,7 +95,7 @@ public:
     std::vector<std::unique_ptr<IComponentColumn>> columns;
     std::unordered_map<ComponentType, usize> type_to_column;
 
-    explicit Archetype(ComponentMask m = {}) : mask(m) {}
+    explicit Archetype(const ComponentMask& m = {}) : mask(m) {}
 
     [[nodiscard]] usize size() const noexcept {
         return entities.size();

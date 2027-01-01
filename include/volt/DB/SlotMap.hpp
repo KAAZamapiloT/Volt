@@ -27,22 +27,22 @@ namespace volt {
 		usize gen;
 	};
 	template<typename ITEM>
-	class alignas(std::hardware_destructive_interference_size) SlotMap {
-
-
+	class alignas(64) SlotMap {
 	public:
 
 		// allocate the cacpacity of first row beforehand
-		SlotMap(usize capacity) {
-
-			LIMIT_Y = capacity;
-			K_V_STORE.resize(capacity);
-			K_V_STORE[0].reserve(LIMIT_X);
-			genrations.resize(capacity);
-			genrations[0].reserve(LIMIT_X);
-			occupancyMAP.resize(capacity);
+	explicit SlotMap(usize max_items)
+    : max_capacity_(max_items),
+      LIMIT_Y(max_items == 0 ? 0 : (max_items - 1) / LIMIT_X + 1)
+		{
+    K_V_STORE.resize(LIMIT_Y);
+    genrations.resize(LIMIT_Y);
+    occupancyMAP.resize(LIMIT_Y);
+    if (LIMIT_Y > 0) {
+        K_V_STORE[0].reserve(LIMIT_X);
+        genrations[0].reserve(LIMIT_X);
+    }
 		}
-
 
 
 		std::optional<std::reference_wrapper<ITEM>> try_get(handle index) {
@@ -135,7 +135,7 @@ namespace volt {
 			idy = counterU / LIMIT_X;
 			idx = counterU & (LIMIT_X - 1);
 
-			if (counterU + 1 == LIMIT_X * LIMIT_Y) {
+			if (counterU >=max_capacity_) {
 				// panic size exceeded
 				// return sentinal pairs
 				return { INVALID,INVALID };
@@ -186,7 +186,7 @@ namespace volt {
 			return counterU;
 		}
 
-
+        usize capacity() const noexcept { return max_capacity_; }
 
 		auto  items(){
 			return K_V_STORE|std::views::join;
@@ -209,9 +209,11 @@ namespace volt {
 	private:
 
 		//hardcoded a array coutner value to be at max
+		 usize max_capacity_{};
+		 usize LIMIT_Y;
 		usize priously_used_row = 0;
 		const static usize LIMIT_X = 1ULL << 10;
-		usize LIMIT_Y;
+
 		std::vector<std::vector<ITEM>> K_V_STORE;
 		std::vector<std::vector<u64>> genrations;
 		usize counterU{0};
