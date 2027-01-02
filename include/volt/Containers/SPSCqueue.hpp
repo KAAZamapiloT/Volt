@@ -7,10 +7,11 @@
 #include <stdexcept>
 #include<span>
 #include<new>
+#include <algorithm>
 #include<volt/types/EngineTypes.hpp>
 namespace volt {
 
-	
+
 	/// <summary>
 	/// A SPSC queue accepts only Power of two size
 	/// </summary>
@@ -115,7 +116,10 @@ namespace volt {
 			return true;
 		}
 		usize size() const {
-			return tail_.load() - head_.load();
+
+		const usize head=head_.load(std::memory_order_acquire);
+		const usize tail=tail_.load(std::memory_order_acquire);
+			return tail -head;
 		}
 		bool empty() const noexcept {
 			return head_.load() == tail_.load();
@@ -129,15 +133,20 @@ namespace volt {
 
 
 		usize push_bulk(std::span<const T> values) {
-			usize head = head_.load(std::memory_order_relaxed);
-			usize tail = tail_.load(std::memory_order_relaxed);
-			
-			usize used =(tail - head);
 
-			if (used >= cap || values.empty()) {
-				return 0;
-			}
-			const usize available = cap - used;
+		if(values.empty()){
+		return 0;
+		}
+
+			usize tail = tail_.load(std::memory_order_relaxed);
+             if(tail-cached_head_>=cap){
+                 cached_head_=head_.load(std::memory_order_acquire);
+                 if(tail_-cached_head_>=cap) return 0;
+             }
+
+
+
+			const usize available = cap - (tail_ - cached_head_);
 			const usize count = std::min(values.size(), available);
 
 			for (usize i = 0; i < count; ++i) {
@@ -157,9 +166,17 @@ namespace volt {
 		}
 		usize pop_bulk(std::span<T> output) {
 			usize head = head_.load(std::memory_order_relaxed);
-			usize tail = tail_.load(std::memory_order_relaxed);
 
-			const usize available = tail - head;
+
+			if(cached_tail_==head){
+			cached_tail_=tail_.load(std::memory_order_acquire);
+			if(cached_tail_==head){
+			return 0;
+			}
+			}
+
+
+			const usize available = cached_tail_ - head;
 			const usize count = std::min(output.size(), available);
 
 			for (usize i = 0; i < count; ++i) {
@@ -175,7 +192,7 @@ namespace volt {
 
 			return count;
 		}
-		
+
 
 		void clear() noexcept {
 			auto head = head_.load(std::memory_order_relaxed);
@@ -230,11 +247,9 @@ namespace volt {
 		}
 
 	private:
-		bool checkPower2(int x) {
-			if (x <= 2) {
-				return false;
-			}
-			return std::has_single_bit(static_cast<unsigned int>(x));
+		bool checkPower2(usize x) {
+
+			return x>0&&std::has_single_bit(x);
 		}
 		usize cap;
 
@@ -248,7 +263,7 @@ namespace volt {
 			usize cached_head_{};
 		alignas(std::hardware_destructive_interference_size)
 			usize cached_tail_{};
-		
+
 		usize index(usize counter) const noexcept {
 			return counter & (cap - 1);
 		}
