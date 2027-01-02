@@ -103,7 +103,7 @@ namespace volt {
 			usize idx, idy;
 
 			// this statement needs check to ensure hadnling of gnerations is valid
-			if (!freeIDs.empty()) {
+			while (!freeIDs.empty()) {
 
 				// rettrive a entry from back
 				auto index = freeIDs.front();
@@ -111,14 +111,10 @@ namespace volt {
 				idy = index / LIMIT_X;
 				idx = index & (LIMIT_X - 1);
 
-				 //remove invalid genrations if found any
-				 while (!freeIDs.empty()&&genrations[idy][idx] == INVALID) {
-					 index = freeIDs.front();
-					 freeIDs.pop();
-					 idy = index / LIMIT_X;
-					 idx = index & (LIMIT_X - 1);
 
-				 }
+			  if (genrations[idy][idx] >= INVALID - 1) {
+                      continue; // permanently retired slot
+                     }
 				K_V_STORE[idy][idx] = ITEM(std::forward<Args>(arguments)...);
 				genrations[idy][idx]++;
 				occupancyMAP[idy].set_index(idx);
@@ -169,7 +165,9 @@ namespace volt {
 			}
 
 			occupancyMAP[idy].reset_index(idx);
-			freeIDs.push(index.index);
+			if (genrations[idy][idx] < INVALID - 1) {
+             freeIDs.push(index.index);
+			}
 
 			return true;
 		}
@@ -188,9 +186,11 @@ namespace volt {
 
         usize capacity() const noexcept { return max_capacity_; }
 
-		auto  items(){
-			return K_V_STORE|std::views::join;
-	        }
+        auto items() {
+            return alive_indices() | std::views::transform([this](usize i) -> ITEM& {
+                return K_V_STORE[i / LIMIT_X][i & (LIMIT_X - 1)];
+            });
+        }
 
 		auto rows() {
 			return K_V_STORE.begin();
