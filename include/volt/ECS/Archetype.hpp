@@ -7,7 +7,7 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
-
+#include <type_traits>
 namespace volt {
 
 class Archetype; // Forward declaration
@@ -111,19 +111,23 @@ public:
 
     template<typename T>
     void register_column() {
-        ComponentType type = GetComponentType<T>();
+        using raw=std::remove_cvref_t<T>;
+        ComponentType type = GetComponentType<raw>();
         if (!type_to_column.contains(type)) {
             type_to_column[type] = columns.size();
-            columns.push_back(std::make_unique<ComponentColumn<T>>());
+            columns.push_back(std::make_unique<ComponentColumn<raw>>());
         }
     }
 
     template<typename T>
-    ComponentColumn<T>* get_column() {
-        ComponentType type = GetComponentType<T>();
+    ComponentColumn<std::remove_cvref_t<T>>* get_column() {
+        static_assert(!std::is_same_v<T, bool>,
+                      "bool is not supported as a Volt ECS component (std::vector<bool> proxy)");
+        using raw = std::remove_cvref_t<T>;
+        ComponentType type = GetComponentType<raw>();
         auto it = type_to_column.find(type);
         if (it == type_to_column.end()) return nullptr;
-        return static_cast<ComponentColumn<T>*>(columns[it->second].get());
+        return static_cast<ComponentColumn<raw>*>(columns[it->second].get());
     }
 
     IComponentColumn* get_column_by_type(ComponentType type) {

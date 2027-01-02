@@ -8,9 +8,11 @@
 #endif
 
 #include <volt/ECS/Registry.hpp>
+#include <volt/ECS/CommandBuffer.hpp>
 
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -525,6 +527,399 @@ TEST(VoltECSTest, EmplaceThrowsOnDeadOrStaleEntity) {
     EXPECT_TRUE(threw_stale);
     EXPECT_FLOAT_EQ(reg.getComponent<Position>(reused).x, 42.0f);
     EXPECT_FLOAT_EQ(reg.getComponent<Position>(reused).y, 99.0f);
+}
+
+// ============================================================================
+// 13. Query Cache Updates on New Matching Archetypes Test
+// ============================================================================
+
+TEST(VoltECSTest, QueryCacheUpdatesOnNewMatchingArchetype) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry reg;
+
+    volt::Entity e0 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e0, 1.0f, 2.0f);
+
+    // Populate queryCache_ for {Position} before {Position, Velocity} exists.
+    std::size_t count = 0;
+    reg.Each<Position>([&](Position&) { ++count; });
+    EXPECT_EQ(count, 1u);
+
+    // Creating a new matching archetype must append it to the cached query vector.
+    volt::Entity e1 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e1, 3.0f, 4.0f);
+    reg.emplaceComponent<Velocity>(e1, 5.0f, 6.0f);
+
+    // Adding a non-matching archetype must not affect {Position}.
+    volt::Entity e2 = reg.CreateEntity();
+    reg.emplaceComponent<Health>(e2, 50, 100);
+
+    count = 0;
+    reg.Each<Position>([&](Position&) { ++count; });
+    EXPECT_EQ(count, 2u);
+
+    // Destroying the only entity in {Position} leaves an empty cached archetype that must be skipped.
+    reg.DestroyEntity(e0);
+    count = 0;
+    reg.Each<Position>([&](Position& p) {
+        EXPECT_FLOAT_EQ(p.x, 3.0f);
+        ++count;
+    });
+    EXPECT_EQ(count, 1u);
+}
+
+// ============================================================================
+// 14. Iteration Guard: Nested Reads & Exception Unwinding Test
+// ============================================================================
+
+TEST(VoltECSTest, EachAllowsNestedReadsAndResetsGuardOnThrow) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry reg;
+
+    volt::Entity e0 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e0, 1.0f, 0.0f);
+    reg.emplaceComponent<Health>(e0, 100, 100);
+
+    volt::Entity e1 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e1, 2.0f, 0.0f);
+
+    // Nested read-only Each calls must increment/decrement the guard cleanly.
+    std::size_t pairs = 0;
+    reg.Each<Position>([&](Position&) {
+        reg.Each<Health>([&](Health&) { ++pairs; });
+    });
+    EXPECT_EQ(pairs, 2u);
+
+    // Throwing out of Each must still decrement iterating_ via ~Guard().
+    bool threw = false;
+    try {
+        reg.Each<Position>([&](Position&) {
+            throw std::runtime_error("abort iteration");
+        });
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    EXPECT_TRUE(threw);
+
+    // All structural mutators must work normally once Each has exited.
+    volt::Entity e2 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e2, 3.0f, 0.0f);
+    reg.removeComponent<Position>(e1);
+    reg.removeAllComponents(e0);
+    reg.DestroyEntity(e2);
+    EXPECT_EQ(reg.entity_count(), 2u);
+}
+
+#if defined(GTEST_HAS_DEATH_TEST) && !defined(NDEBUG)
+// ============================================================================
+// 15. Iteration Guard: Structural Mutation Death Test (Debug + GoogleTest)
+// ============================================================================
+
+TEST(VoltECSTest, EachGuardAbortsOnStructuralMutation) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry reg;
+    volt::Entity e = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e, 1.0f, 2.0f);
+
+    EXPECT_DEATH(
+        reg.Each<Position>([&](volt::Entity hit, Position&) {
+            reg.emplaceComponent<Velocity>(hit, 1.0f, 1.0f);
+        }),
+        "Cannot modify ECS structure during Each");
+}
+#endif
+
+// ============================================================================
+// 16. CommandBuffer Defers Mutations During Each & Applies on Flush Test
+// ============================================================================
+
+TEST(VoltECSTest, CommandBufferDefersAndFlushes) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry reg;
+    volt::CommandBuffer cb;
+
+    volt::Entity e0 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e0, 1.0f, 1.0f);
+    reg.emplaceComponent<Health>(e0, 10, 100);
+
+    volt::Entity e1 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e1, 2.0f, 2.0f);
+    reg.emplaceComponent<Health>(e1, 100, 100);
+
+    volt::Entity e2 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e2, 3.0f, 3.0f);
+    reg.emplaceComponent<Health>(e2, 100, 100);
+
+    reg.Each<Position, Health>([&](volt::Entity e, Position&, Health& h) {
+        if (h.hp <= 10) {
+            cb.destroy(e);
+        } else if (e == e1) {
+            cb.add<Velocity>(e, Velocity{3.0f, 4.0f});
+        } else if (e == e2) {
+            cb.remove<Health>(e);
+        }
+    });
+
+    // Nothing has been mutated yet before flush().
+    EXPECT_EQ(reg.entity_count(), 3u);
+    EXPECT_TRUE(reg.IsAlive(e0));
+    EXPECT_FALSE(reg.hasComponent<Velocity>(e1));
+    EXPECT_TRUE(reg.hasComponent<Health>(e2));
+
+    cb.flush(reg);
+
+    EXPECT_EQ(reg.entity_count(), 2u);
+    EXPECT_FALSE(reg.IsAlive(e0));
+    EXPECT_TRUE(reg.hasComponent<Velocity>(e1));
+    EXPECT_FLOAT_EQ(reg.getComponent<Velocity>(e1).dx, 3.0f);
+    EXPECT_FLOAT_EQ(reg.getComponent<Velocity>(e1).dy, 4.0f);
+    EXPECT_FALSE(reg.hasComponent<Health>(e2));
+    EXPECT_TRUE(reg.hasComponent<Position>(e2));
+
+    // Flushing an empty buffer again is a safe no-op.
+    cb.flush(reg);
+    EXPECT_EQ(reg.entity_count(), 2u);
+}
+
+// ============================================================================
+// 17. CommandBuffer Dead/Stale Ordering & Reuse Across Flushes Test
+// ============================================================================
+
+TEST(VoltECSTest, CommandBufferSkipsDeadAndStaleAndReusesBuffers) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry reg;
+    volt::CommandBuffer cb;
+
+    volt::Entity e0 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e0, 1.0f, 2.0f);
+
+    // destroy followed by add/remove on the same entity must not throw or crash.
+    cb.destroy(e0);
+    cb.add<Velocity>(e0, Velocity{9.0f, 9.0f});
+    cb.remove<Position>(e0);
+    cb.flush(reg);
+    EXPECT_FALSE(reg.IsAlive(e0));
+
+    // Reuse slot ID with incremented generation; stale commands targeting e0 must be ignored.
+    volt::Entity reused = reg.CreateEntity();
+    EXPECT_EQ(reused.id, e0.id);
+    EXPECT_NE(reused.generation, e0.generation);
+
+    cb.add<Velocity>(e0, Velocity{5.0f, 5.0f});
+    cb.destroy(e0);
+    cb.add<Position>(reused, Position{7.0f, 8.0f});
+    cb.flush(reg);
+
+    EXPECT_TRUE(reg.IsAlive(reused));
+    EXPECT_FALSE(reg.hasComponent<Velocity>(reused));
+    EXPECT_TRUE(reg.hasComponent<Position>(reused));
+    EXPECT_FLOAT_EQ(reg.getComponent<Position>(reused).x, 7.0f);
+    EXPECT_FLOAT_EQ(reg.getComponent<Position>(reused).y, 8.0f);
+
+    // Second flush verifies double-buffered swap reuses cleanly.
+    cb.add<Health>(reused, Health{42, 100});
+    cb.flush(reg);
+    EXPECT_TRUE(reg.hasComponent<Health>(reused));
+    EXPECT_EQ(reg.getComponent<Health>(reused).hp, 42);
+}
+
+// ============================================================================
+// 18. CommandBuffer Exception Safety & Guard Reset Test
+// ============================================================================
+
+TEST(VoltECSTest, CommandBufferResetsOnThrow) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry reg;
+    volt::CommandBuffer cb;
+
+    volt::Entity e = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e, 1.0f, 2.0f);
+
+    // Trigger a throw inside flush() by arming the flag after queueing.
+    struct ThrowWhenArmed {
+        bool* armed = nullptr;
+        ThrowWhenArmed() = default;
+        explicit ThrowWhenArmed(bool* flag) : armed(flag) {}
+        ThrowWhenArmed(const ThrowWhenArmed&) = default;
+        ThrowWhenArmed& operator=(const ThrowWhenArmed&) = default;
+        ThrowWhenArmed(ThrowWhenArmed&& other) : armed(other.armed) {
+            if (armed && *armed) {
+                throw std::runtime_error("boom during flush");
+            }
+        }
+        ThrowWhenArmed& operator=(ThrowWhenArmed&&) = default;
+    };
+    bool armed = false;
+    cb.add<ThrowWhenArmed>(e, ThrowWhenArmed{&armed});
+    armed = true;
+
+    bool threw = false;
+    try {
+        cb.flush(reg);
+    } catch (const std::runtime_error&) {
+        threw = true;
+    }
+    EXPECT_TRUE(threw);
+    EXPECT_FALSE(reg.hasComponent<ThrowWhenArmed>(e));
+
+    // Reset guard must have cleared running_ and reset flushing_ = false.
+    cb.add<Velocity>(e, Velocity{4.0f, 5.0f});
+    cb.flush(reg);
+    EXPECT_TRUE(reg.hasComponent<Velocity>(e));
+    EXPECT_FLOAT_EQ(reg.getComponent<Velocity>(e).dx, 4.0f);
+    EXPECT_FLOAT_EQ(reg.getComponent<Velocity>(e).dy, 5.0f);
+}
+
+// ============================================================================
+// 19. CV/Ref Normalization in Component IDs, Columns, and Each() Test
+// ============================================================================
+
+TEST(VoltECSTest, EachNormalizesCvRefQualifiers) {
+    using namespace volt::tests::ecs_detail;
+
+    static_assert(std::is_same_v<
+                  decltype(std::declval<volt::Archetype>().get_column<const Position>()),
+                  volt::ComponentColumn<Position>*>);
+    static_assert(std::is_same_v<
+                  decltype(std::declval<volt::Archetype>().get_column<const Position&>()),
+                  volt::ComponentColumn<Position>*>);
+
+    const volt::ComponentType base_id = volt::GetComponentType<Position>();
+    EXPECT_EQ(volt::GetComponentType<const Position>(), base_id);
+    EXPECT_EQ(volt::GetComponentType<volatile Position>(), base_id);
+    EXPECT_EQ(volt::GetComponentType<Position&>(), base_id);
+    EXPECT_EQ(volt::GetComponentType<const Position&>(), base_id);
+
+    volt::Registry reg;
+    volt::Entity e = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e, 1.0f, 2.0f);
+    reg.emplaceComponent<Velocity>(e, 3.0f, 4.0f);
+
+    const std::size_t arches_before = reg.archetype_count();
+    EXPECT_TRUE(reg.hasComponent<const Position>(e));
+    EXPECT_TRUE(reg.hasComponent<const Position&>(e));
+
+    std::size_t seen = 0;
+    reg.Each<const Position, Velocity>([&](const Position& p, Velocity& v) {
+        v.dx += p.x;
+        ++seen;
+    });
+    EXPECT_EQ(seen, 1u);
+    EXPECT_FLOAT_EQ(reg.getComponent<Velocity>(e).dx, 4.0f);
+
+    // Generic lambdas must still receive const Pos& for const queries.
+    seen = 0;
+    reg.Each<const Position>([&](auto& p) {
+        static_assert(std::is_const_v<std::remove_reference_t<decltype(p)>>);
+        EXPECT_FLOAT_EQ(p.x, 1.0f);
+        ++seen;
+    });
+    EXPECT_EQ(seen, 1u);
+
+    seen = 0;
+    reg.Each<const Position&>([&](auto& p) {
+        static_assert(std::is_const_v<std::remove_reference_t<decltype(p)>>);
+        ++seen;
+    });
+    EXPECT_EQ(seen, 1u);
+
+    // Mutable reference query must still mutate in place.
+    reg.Each<Position&>([&](auto& p) {
+        static_assert(!std::is_const_v<std::remove_reference_t<decltype(p)>>);
+        p.x += 10.0f;
+    });
+    EXPECT_FLOAT_EQ(reg.getComponent<Position>(e).x, 11.0f);
+    EXPECT_EQ(reg.archetype_count(), arches_before);
+}
+
+// ============================================================================
+// 20. Query Cache Populates in Archetype Creation Order Test
+// ============================================================================
+
+TEST(VoltECSTest, QueryCacheUsesCreationOrder) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry reg;
+
+    auto e1 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e1, 1.0f, 0.0f);
+
+    auto e2 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e2, 2.0f, 0.0f);
+    reg.emplaceComponent<Velocity>(e2, 0.0f, 0.0f);
+
+    auto e3 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e3, 3.0f, 0.0f);
+    reg.emplaceComponent<Health>(e3, 100, 100);
+
+    auto e4 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e4, 4.0f, 0.0f);
+    reg.emplaceComponent<Velocity>(e4, 0.0f, 0.0f);
+    reg.emplaceComponent<Health>(e4, 100, 100);
+
+    std::vector<float> order;
+    reg.Each<const Position>([&](const Position& p) { order.push_back(p.x); });
+    EXPECT_EQ(order.size(), 4u);
+    if (order.size() == 4u) {
+        EXPECT_FLOAT_EQ(order[0], 1.0f);
+        EXPECT_FLOAT_EQ(order[1], 2.0f);
+        EXPECT_FLOAT_EQ(order[2], 3.0f);
+        EXPECT_FLOAT_EQ(order[3], 4.0f);
+    }
+
+    // A new matching archetype created after cache fill appends at the end.
+    auto e5 = reg.CreateEntity();
+    reg.emplaceComponent<Position>(e5, 5.0f, 0.0f);
+    reg.emplaceComponent<Tag>(e5, "late");
+
+    order.clear();
+    reg.Each<const Position>([&](const Position& p) { order.push_back(p.x); });
+    EXPECT_EQ(order.size(), 5u);
+    if (order.size() == 5u) {
+        EXPECT_FLOAT_EQ(order[4], 5.0f);
+    }
+}
+
+// ============================================================================
+// 21. Moved-From Registry Zeroes Counters Test
+// ============================================================================
+
+TEST(VoltECSTest, RegistryMoveZeroesSourceCounters) {
+    using namespace volt::tests::ecs_detail;
+
+    volt::Registry src;
+    volt::Entity e0 = src.CreateEntity();
+    src.emplaceComponent<Position>(e0, 10.0f, 20.0f);
+    volt::Entity e1 = src.CreateEntity();
+    src.emplaceComponent<Position>(e1, 30.0f, 40.0f);
+    ASSERT_EQ(src.entity_count(), 2u);
+
+    volt::Registry dst(std::move(src));
+    EXPECT_EQ(dst.entity_count(), 2u);
+    EXPECT_EQ(src.entity_count(), 0u);
+    EXPECT_TRUE(dst.IsAlive(e0));
+    EXPECT_TRUE(dst.IsAlive(e1));
+    EXPECT_FALSE(src.IsAlive(e0));
+
+    volt::Registry dst2;
+    dst2 = std::move(dst);
+    EXPECT_EQ(dst2.entity_count(), 2u);
+    EXPECT_EQ(dst.entity_count(), 0u);
+
+    float sum_x = 0.0f;
+    dst2.Each<const Position>([&](const Position& p) { sum_x += p.x; });
+    EXPECT_FLOAT_EQ(sum_x, 40.0f);
+
+    // Source object stays usable with accurate counts after move.
+    volt::Entity fresh = src.CreateEntity();
+    EXPECT_TRUE(src.IsAlive(fresh));
+    EXPECT_EQ(src.entity_count(), 1u);
 }
 
 namespace volt::tests {

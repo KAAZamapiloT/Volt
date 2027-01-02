@@ -1,8 +1,8 @@
+#include <volt/ECS/CommandBuffer.hpp>
 #include <volt/ECS/Registry.hpp>
 
 #include <iostream>
 #include <string>
-#include <vector>
 
 struct Name {
     std::string value;
@@ -47,7 +47,7 @@ int main() {
     std::cout << "Start: " << world.entity_count() << " entities, "
               << world.archetype_count() << " archetypes\n";
 
-    std::vector<volt::Entity> to_destroy;
+    volt::CommandBuffer cmd;
 
     for (int tick = 1; tick <= 3; ++tick) {
         std::cout << "\n--- Tick " << tick << " ---\n";
@@ -58,8 +58,7 @@ int main() {
             pos.y += vel.dy;
         });
 
-        // 2. Hazard damage system: collect dead entities and destroy AFTER Each().
-        to_destroy.clear();
+        // 2. Hazard damage system: queue kills in CommandBuffer and flush AFTER Each().
         world.Each<Name, Health>([&](volt::Entity e, Name& name, Health& health) {
             health.hp -= 10;
             const auto& pos = world.getComponent<Position>(e);
@@ -67,14 +66,12 @@ int main() {
                       << " pos=(" << pos.x << ", " << pos.y << ")"
                       << " hp=" << health.hp << "\n";
             if (health.hp <= 0) {
-                to_destroy.push_back(e);
+                std::cout << "  -> " << name.value << " defeated\n";
+                cmd.destroy(e);
             }
         });
 
-        for (volt::Entity e : to_destroy) {
-            std::cout << "  -> " << world.getComponent<Name>(e).value << " defeated\n";
-            world.DestroyEntity(e);
-        }
+        cmd.flush(world);
 
         std::cout << "  Alive: " << world.entity_count()
                   << " | Wall pos=(" << world.getComponent<Position>(wall).x

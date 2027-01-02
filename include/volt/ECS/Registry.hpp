@@ -1,6 +1,4 @@
 #pragma once
-
-#include <atomic>
 #include <stdexcept>
 #include <volt/types/EngineTypes.hpp>
 #include <volt/ECS/Entity.hpp>
@@ -12,7 +10,7 @@
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
-
+#include <utility>
 namespace volt {
 
 
@@ -43,9 +41,27 @@ public:
 
     Registry(const Registry&) = delete;
     Registry& operator=(const Registry&) = delete;
-    Registry(Registry&&) noexcept = default;
-    Registry& operator=(Registry&&) noexcept = default;
+    Registry(Registry&& other) noexcept
+        : records(std::move(other.records)),
+          archetypes(std::move(other.archetypes)),
+          archetypeMap(std::move(other.archetypeMap)),
+          queryCache_(std::move(other.queryCache_)),
+          freeEntityIDs(std::move(other.freeEntityIDs)),
+          iterating_(std::exchange(other.iterating_, 0)),
+          alive_count(std::exchange(other.alive_count, 0)) {}
 
+    Registry& operator=(Registry&& other) noexcept {
+        if (this != &other) {
+            records = std::move(other.records);
+            archetypes = std::move(other.archetypes);
+            archetypeMap = std::move(other.archetypeMap);
+            queryCache_ = std::move(other.queryCache_);
+            freeEntityIDs = std::move(other.freeEntityIDs);
+            iterating_ = std::exchange(other.iterating_, 0);
+            alive_count = std::exchange(other.alive_count, 0);
+        }
+        return *this;
+    }
 
 	// Creates a new entity and returns it. The entity will be in the "empty" archetype (no components).
     Entity CreateEntity() {
@@ -113,7 +129,7 @@ public:
             col->data[rec.row] = T(std::forward<Args>(args)...);
             return col->data[rec.row];
         }
-  assert(iterating_ == 0 && "Cannot modify ECS structure during Each()");
+        assert(iterating_ == 0 && "Cannot modify ECS structure during Each()");
         // Find or create the target archetype with T added.
         ComponentMask new_mask = old_arch->mask | GetComponentMask<T>();
         Archetype* new_arch = get_or_create_archetype(new_mask);
@@ -244,9 +260,9 @@ public:
         if(it==queryCache_.end()){
             std::vector<Archetype*> matched;
 
-            for(auto&[mask,arch]:archetypeMap){
-                if(mask.contains(query_mask)){
-                    matched.push_back(arch);
+            for(auto&arch:archetypes){
+                if(arch->mask.contains(query_mask)){
+                    matched.push_back(arch.get());
                 }
             }
             it=queryCache_.emplace(query_mask,std::move(matched)).first;
@@ -261,9 +277,9 @@ public:
                 const usize count = arch->size();
                 for (usize i = 0; i < count; ++i) {
                     if constexpr (std::is_invocable_v<Func, Entity, Comps&...>) {
-                        func(arch->entities[i], (std::get<ComponentColumn<Comps>*>(cols)->data[i])...);
+                        func(arch->entities[i],  static_cast<std::remove_reference_t<Comps>&>(std::get<ComponentColumn<std::remove_cvref_t<Comps>>*>(cols)->data[i])...);
                     } else {
-                        func((std::get<ComponentColumn<Comps>*>(cols)->data[i])...);
+                        func(static_cast<std::remove_reference_t<Comps>&>(std::get<ComponentColumn<std::remove_cvref_t<Comps>>*>(cols)->data[i])...);
                     }
                 }
 

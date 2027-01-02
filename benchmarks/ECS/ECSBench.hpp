@@ -2,6 +2,7 @@
 
 #include <BenchmarkHarness.hpp>
 #include <volt/ECS/Registry.hpp>
+#include <volt/ECS/CommandBuffer.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -269,6 +270,174 @@ inline void run_ecs_benchmarks() {
                     const auto& p = reg.getComponent<Pos>(e);
                     checksum += hash_pos_pair(p.x, p.y);
                     reg.DestroyEntity(e);
+                }
+                return checksum;
+            });
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. Deferred Structural Ops: std::vector<Entity> vs volt::CommandBuffer
+    //    (10K add Vel + 10K remove Vel = 20K deferred ops per rep)
+    // ------------------------------------------------------------------------
+    {
+        constexpr std::size_t N = 10'000;
+        constexpr std::size_t OPS = N * 2;
+
+        volt::Registry vec_reg;
+        volt::Registry cb_reused_reg;
+        volt::Registry cb_fresh_reg;
+        for (std::size_t i = 0; i < N; ++i) {
+            const float fx = static_cast<float>(i);
+            volt::Entity e0 = vec_reg.CreateEntity();
+            vec_reg.emplaceComponent<Pos>(e0, fx, 1.0f);
+
+            volt::Entity e1 = cb_reused_reg.CreateEntity();
+            cb_reused_reg.emplaceComponent<Pos>(e1, fx, 1.0f);
+
+            volt::Entity e2 = cb_fresh_reg.CreateEntity();
+            cb_fresh_reg.emplaceComponent<Pos>(e2, fx, 1.0f);
+        }
+
+        std::vector<volt::Entity> pending;
+        pending.reserve(N);
+
+        suite.measure(
+            "ECS (10K Deferred Add+Remove)",
+            "std::vector<Entity> + direct (baseline)",
+            "Collect 10K in Each, emplace Vel, collect 10K, remove Vel",
+            OPS,
+            sizeof(Vel),
+            [&]() -> std::uint64_t {
+                std::uint64_t checksum = 0;
+                pending.clear();
+                vec_reg.Each<Pos>([&](volt::Entity e, Pos& p) {
+                    pending.push_back(e);
+                    checksum += static_cast<std::uint64_t>(p.x);
+                });
+                for (volt::Entity e : pending) {
+                    vec_reg.emplaceComponent<Vel>(e, 1.0f, 2.0f);
+                }
+
+                pending.clear();
+                vec_reg.Each<Pos, Vel>([&](volt::Entity e, Pos&, Vel& v) {
+                    pending.push_back(e);
+                    checksum += static_cast<std::uint64_t>(v.dx);
+                });
+                for (volt::Entity e : pending) {
+                    vec_reg.removeComponent<Vel>(e);
+                }
+                return checksum;
+            });
+
+        volt::CommandBuffer reused_cb;
+
+        suite.measure(
+            "ECS (10K Deferred Add+Remove)",
+            "volt::CommandBuffer (reused)",
+            "Double-buffered cb.add/remove + flush across reps",
+            OPS,
+            sizeof(Vel),
+            [&]() -> std::uint64_t {
+                std::uint64_t checksum = 0;
+                cb_reused_reg.Each<Pos>([&](volt::Entity e, Pos& p) {
+                    reused_cb.add<Vel>(e, Vel{ 1.0f, 2.0f });
+                    checksum += static_cast<std::uint64_t>(p.x);
+                });
+                reused_cb.flush(cb_reused_reg);
+
+                cb_reused_reg.Each<Pos, Vel>([&](volt::Entity e, Pos&, Vel& v) {
+                    reused_cb.remove<Vel>(e);
+                    checksum += static_cast<std::uint64_t>(v.dx);
+                });
+                reused_cb.flush(cb_reused_reg);
+                return checksum;
+            });
+
+        suite.measure(
+            "ECS (10K Deferred Add+Remove)",
+            "volt::CommandBuffer (fresh per rep)",
+            "New CommandBuffer each rep (no vector capacity reuse)",
+            OPS,
+            sizeof(Vel),
+            [&]() -> std::uint64_t {
+                std::uint64_t checksum = 0;
+                volt::CommandBuffer fresh_cb;
+                cb_fresh_reg.Each<Pos>([&](volt::Entity e, Pos& p) {
+                    fresh_cb.add<Vel>(e, Vel{ 1.0f, 2.0f });
+                    checksum += static_cast<std::uint64_t>(p.x);
+                });
+                fresh_cb.flush(cb_fresh_reg);
+
+                cb_fresh_reg.Each<Pos, Vel>([&](volt::Entity e, Pos&, Vel& v) {
+                    fresh_cb.remove<Vel>(e);
+                    checksum += static_cast<std::uint64_t>(v.dx);
+                });
+                fresh_cb.flush(cb_fresh_reg);
+                return checksum;
+            });
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. Archetype Ping-Pong: 1-bucket vs 9-bucket DynamicBitMap migrations
+    //    (10K add Vel + 10K remove Vel = 20K migrations per rep)
+    // ------------------------------------------------------------------------
+    {
+        constexpr std::size_t N = 10'000;
+        constexpr std::size_t OPS = N * 2;
+
+        register_high_tag_ids(std::make_index_sequence<520>{});
+
+        volt::Registry low_reg;
+        volt::Registry high_reg;
+        std::vector<volt::Entity> low_ids;
+        std::vector<volt::Entity> high_ids;
+        low_ids.reserve(N);
+        high_ids.reserve(N);
+
+        for (std::size_t i = 0; i < N; ++i) {
+            const float fx = static_cast<float>(i);
+            volt::Entity e0 = low_reg.CreateEntity();
+            low_reg.emplaceComponent<Pos>(e0, fx, 1.0f);
+            low_ids.push_back(e0);
+
+            volt::Entity e1 = high_reg.CreateEntity();
+            high_reg.emplaceComponent<Pos>(e1, fx, 1.0f);
+            high_reg.emplaceComponent<HighTag<519>>(e1, static_cast<int>(i));
+            high_ids.push_back(e1);
+        }
+
+        suite.measure(
+            "ECS (10K Archetype Ping-Pong)",
+            "1-bucket masks (baseline)",
+            "Direct emplace+remove Vel on 10K {Pos} entities",
+            OPS,
+            sizeof(Pos) + sizeof(Vel),
+            [&]() -> std::uint64_t {
+                std::uint64_t checksum = 0;
+                for (volt::Entity e : low_ids) {
+                    auto& v = low_reg.emplaceComponent<Vel>(e, 1.0f, 2.0f);
+                    checksum += static_cast<std::uint64_t>(v.dx);
+                }
+                for (volt::Entity e : low_ids) {
+                    low_reg.removeComponent<Vel>(e);
+                }
+                return checksum;
+            });
+
+        suite.measure(
+            "ECS (10K Archetype Ping-Pong)",
+            "9-bucket masks (HighTag>512)",
+            "Direct emplace+remove Vel on 10K {Pos, HighTag<519>} entities",
+            OPS,
+            sizeof(Pos) + sizeof(Vel),
+            [&]() -> std::uint64_t {
+                std::uint64_t checksum = 0;
+                for (volt::Entity e : high_ids) {
+                    auto& v = high_reg.emplaceComponent<Vel>(e, 1.0f, 2.0f);
+                    checksum += static_cast<std::uint64_t>(v.dx);
+                }
+                for (volt::Entity e : high_ids) {
+                    high_reg.removeComponent<Vel>(e);
                 }
                 return checksum;
             });

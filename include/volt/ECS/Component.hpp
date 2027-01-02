@@ -1,7 +1,8 @@
 #pragma once
 #include <volt/types/EngineTypes.hpp>
 #include <atomic>
-#include "volt/Containers/DynamicBitMap.hpp"
+#include <volt/Containers/DynamicBitMap.hpp>
+#include <type_traits>
 namespace volt {
 
     using ComponentType = u32;
@@ -10,9 +11,15 @@ namespace volt {
 
     template<typename T>
     ComponentType GetComponentType() {
-        static const ComponentType type =
-            NextComponentType.fetch_add(1,std::memory_order_relaxed);
-        return type;
+
+        if constexpr(!std::is_same_v<T,std::remove_cvref_t<T>>){
+            return GetComponentType<std::remove_cvref_t<T>>();
+        }else{
+            static const ComponentType type =
+                NextComponentType.fetch_add(1,std::memory_order_relaxed);
+            return type;
+        }
+
     }
 
     template<typename T>
